@@ -18,6 +18,15 @@ import java.util.UUID
 class BudgetMigrationTest {
     @Test
     fun versionThreeDataSurvivesAndNewBudgetsCanBeSaved() = runBlocking {
+        verifyUpgrade(3)
+    }
+
+    @Test
+    fun versionTwoDataSurvivesTheArchiveAndBudgetMigrations() = runBlocking {
+        verifyUpgrade(2)
+    }
+
+    private suspend fun verifyUpgrade(version: Int) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "budget-migration-${UUID.randomUUID()}.db"
         val day = LocalDate.of(2026, 11, 24)
@@ -42,24 +51,33 @@ class BudgetMigrationTest {
                         displayName TEXT NOT NULL,
                         colorHex INTEGER NOT NULL,
                         iconName TEXT NOT NULL,
-                        isDefault INTEGER NOT NULL,
-                        isArchived INTEGER NOT NULL DEFAULT 0
+                        isDefault INTEGER NOT NULL
                     )
                     """.trimIndent()
                 )
+                if (version >= 3) {
+                    legacy.execSQL("ALTER TABLE categories ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0")
+                }
                 legacy.execSQL(
                     "INSERT INTO expenses VALUES (?, ?, ?, ?, ?, ?)",
                     arrayOf<Any>(1L, "Existing purchase", 12.0, "TRAVEL", day.toEpochDay(), "Original notes")
                 )
                 legacy.execSQL(
-                    "INSERT INTO categories VALUES (?, ?, ?, ?, ?, ?)",
-                    arrayOf<Any>("TRAVEL", "Travel", 0xFF42A5F5, "Flight", 0, 1)
+                    "INSERT INTO categories (id, displayName, colorHex, iconName, isDefault) VALUES (?, ?, ?, ?, ?)",
+                    arrayOf<Any>("TRAVEL", "Travel", 0xFF42A5F5, "Flight", 0)
                 )
-                legacy.version = 3
+                if (version >= 3) {
+                    legacy.execSQL("UPDATE categories SET isArchived = 1 WHERE id = 'TRAVEL'")
+                }
+                legacy.version = version
             }
 
             val db = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_3_4)
+                .addMigrations(
+                    ExpenseDatabase.MIGRATION_2_3,
+                    ExpenseDatabase.MIGRATION_3_4,
+                    ExpenseDatabase.MIGRATION_4_5,
+                )
                 .build()
             try {
                 val expense = checkNotNull(db.expenseDao().getExpenseById(1))
@@ -67,7 +85,8 @@ class BudgetMigrationTest {
                 assertEquals(12.0, expense.amount, 0.0)
                 assertEquals(day, expense.date)
                 assertEquals("Original notes", expense.notes)
-                assertEquals(true, db.categoryDao().getCategoryById("TRAVEL")?.isArchived)
+                assertEquals(version >= 3, db.categoryDao().getCategoryById("TRAVEL")?.isArchived)
+                assertTrue(db.recurringExpenseDao().observeSchedules().first().isEmpty())
 
                 val budgets = db.budgetDao()
                 assertTrue(budgets.observeLimits().first().isEmpty())
