@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Expense Tracker is an offline Android app for recording personal expenses and reviewing spending.">
-  <meta name="theme-color" content="#f5f8f4">
+  <meta name="description" content="Expense Tracker for Android. Learn to log expenses offline, review spending, set monthly budgets, and protect your data.">
+  <meta name="color-scheme" content="light dark">
   <title>Expense Tracker for Android</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -18,88 +19,204 @@
         Expense Tracker
       </a>
       <nav aria-label="Site">
-        <a class="nav-features" href="#features">Features</a>
-        <a href="https://github.com/rsp777/ExpenseTracker">GitHub</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#roadmap">Roadmap</a>
+        <a class="header-source" href="https://github.com/rsp777/ExpenseTracker">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
   </header>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <section class="wrap hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">Offline expense tracking for Android</p>
-        <h1 id="hero-title">Know where your<br class="hero-break"> money goes.</h1>
-        <p class="hero-description">Log everyday expenses, filter them by date or category, and see what you spend the most on.</p>
-        <div class="hero-actions">
-          <a class="button" href="https://github.com/rsp777/ExpenseTracker/releases">View releases</a>
-          <a class="source-link" href="https://github.com/rsp777/ExpenseTracker#build-and-test">Build from source</a>
+      <div>
+        <a class="release-chip" href="#release"><span aria-hidden="true"></span> Release 1.1.0 <span aria-hidden="true">↗</span></a>
+        <h1 id="hero-title">See where your money goes.</h1>
+        <p class="intro">Track expenses, spot spending patterns, and plan for recurring bills. Expense Tracker works offline on Android 8.0 and newer.</p>
+        <div class="actions">
+          <a class="button button-primary" href="#install">Get Expense Tracker <span aria-hidden="true">→</span></a>
+          <a class="button button-outline" href="#features">Explore features</a>
         </div>
       </div>
 
       <figure class="preview">
         <div class="preview-card">
-          <div class="preview-title">
+          <div class="preview-heading">
             <span class="brand-icon wallet" aria-hidden="true"></span>
-            <div><strong>Expense Tracker</strong><span>Spending overview</span></div>
-            <span class="currency">USD</span>
+            <strong>Spending overview</strong>
+            <span class="period">This month</span>
           </div>
-          <div class="summary">
-            <span>Total expenses</span>
-            <strong>$84.50</strong>
-            <div class="summary-detail">
-              <span>3 transactions</span>
-              <span>Top category: Food &amp; Dining</span>
+          <div class="preview-summary">
+            <div>
+              <span>Total spent</span>
+              <strong>₹8,450</strong>
+              <span>3 expenses</span>
+            </div>
+            <div class="preview-chart" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
             </div>
           </div>
-          <ul class="transactions" aria-label="Example transactions">
-            <li>
-              <span class="category-color food" aria-hidden="true"></span>
-              <span><strong>Dinner</strong><small>Food &amp; Dining</small></span>
-              <strong>$34.00</strong>
-            </li>
-            <li>
-              <span class="category-color travel" aria-hidden="true"></span>
-              <span><strong>Train fare</strong><small>Transportation</small></span>
-              <strong>$18.50</strong>
-            </li>
-            <li>
-              <span class="category-color shopping" aria-hidden="true"></span>
-              <span><strong>Bookshop</strong><small>Shopping</small></span>
-              <strong>$32.00</strong>
-            </li>
+          <div class="preview-budget">
+            <div><span>Monthly budget</span><strong>₹8,450 of ₹12,000</strong></div>
+            <progress max="12000" value="8450" aria-label="Monthly budget used">70%</progress>
+          </div>
+          <ul class="transactions" aria-label="Sample expenses">
+            <li><span class="category food" aria-hidden="true">F</span><span><strong>Groceries</strong><small>Food &amp; Dining</small></span><strong>₹3,450</strong></li>
+            <li><span class="category travel" aria-hidden="true">T</span><span><strong>Train pass</strong><small>Transportation</small></span><strong>₹1,800</strong></li>
+            <li><span class="category shopping" aria-hidden="true">S</span><span><strong>Bookshop</strong><small>Shopping</small></span><strong>₹3,200</strong></li>
           </ul>
         </div>
-        <figcaption>Dashboard preview with sample expenses</figcaption>
+        <figcaption>Illustration with sample expenses</figcaption>
       </figure>
     </section>
 
-    <section class="feature-section" id="features" aria-labelledby="feature-title">
-      <div class="wrap">
-        <h2 id="feature-title">Track it your way.</h2>
-        <div class="feature-grid">
-          <article>
-            <h3>Record your expenses</h3>
-            <p>Save a title, amount, category, and date for each expense. Add a note or edit the details later.</p>
-          </article>
-          <article>
-            <h3>Review your spending</h3>
-            <p>Filter by today, this week, this month, or category. See the total and top category for the expenses you’re viewing.</p>
-          </article>
-          <article>
-            <h3>Make it yours</h3>
-            <p>Create categories with your own colors and icons. Choose from ten currency display formats and switch between light, dark, and system appearance.</p>
-          </article>
-        </div>
+    <section class="section wrap" id="features" aria-labelledby="features-title">
+      <div class="section-heading">
+        <h2 id="features-title">From daily expenses to the bigger picture</h2>
+        <p>Use these tools together as you record, review, and plan your spending.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true">＋</span>
+          <h3>Record and find expenses</h3>
+          <p>Add an amount, title, category, date, and optional note. Edit any detail or confirm deletion later. Search titles and notes alongside date and category filters to see the matching entries and total.</p>
+          <p class="detail">Start in <strong>New Expense</strong> or search on Home.</p>
+        </article>
+        <article class="feature feature-mint">
+          <span class="feature-icon" aria-hidden="true">↗</span>
+          <h3>Understand spending</h3>
+          <p>Compare months, view a category breakdown, and explore daily totals. Switch between 7 days, 30 days, 3 months, 6 months, and year to date. The daily average includes days without expenses.</p>
+          <p class="detail">Open <strong>Analytics</strong> and select a range.</p>
+        </article>
+        <article class="feature feature-peach">
+          <span class="feature-icon" aria-hidden="true">◔</span>
+          <h3>Set monthly budgets</h3>
+          <p>Set one overall limit or set limits by category. See progress at 80%, at the limit, and above it. Enable local alerts to get notified when spending exceeds a limit.</p>
+          <p class="detail">Open <strong>Budgets</strong> to set a limit and manage alerts.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true">↻</span>
+          <h3>Schedule recurring bills</h3>
+          <p>Set up daily, weekly, monthly, or yearly entries. Due expenses post automatically. Edit, pause, resume, or cancel a schedule. Previously posted entries remain in your history.</p>
+          <p class="detail">Open <strong>Recurring</strong> to create a schedule.</p>
+        </article>
+        <article class="feature feature-peach">
+          <span class="feature-icon" aria-hidden="true">⇩</span>
+          <h3>Export and back up</h3>
+          <p>Save a transaction CSV or share it through Android. Create a password-protected backup to carry your expenses, custom categories, budgets, and preferences to another installation.</p>
+          <p class="detail">Open <strong>Export and backup</strong> to save or restore a file.</p>
+        </article>
+        <article class="feature feature-mint">
+          <span class="feature-icon" aria-hidden="true">✦</span>
+          <h3>Organize your categories</h3>
+          <p>Create categories with your own colors and icons. Archive unused categories to hide them when entering a new expense while keeping them in history and filters. Restore them anytime.</p>
+          <p class="detail">Open <strong>Manage categories</strong> to make changes.</p>
+        </article>
       </div>
     </section>
 
-    <section class="wrap compatibility" aria-labelledby="android-title">
-      <div>
-        <h2 id="android-title">Available for Android 8.0 and newer</h2>
-        <p>Expenses and categories are stored locally. The app works offline.</p>
+    <section class="section wrap" id="appearance" aria-labelledby="appearance-title">
+      <div class="appearance-panel">
+        <div>
+          <h2 id="appearance-title">Make it yours</h2>
+          <p>In <strong>Appearance</strong>, follow your system theme, or choose Light or Dark. Material Dynamic follows your wallpaper on Android 12 and newer. Five fixed palettes and ten currency display choices are available too.</p>
+        </div>
+        <form class="appearance-preview" hidden aria-label="Website appearance">
+          <fieldset>
+            <legend>Preview the website theme</legend>
+            <div class="choices">
+              <label><input type="radio" name="mode" value="system" checked><span>System</span></label>
+              <label><input type="radio" name="mode" value="light"><span>Light</span></label>
+              <label><input type="radio" name="mode" value="dark"><span>Dark</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Preview a palette</legend>
+            <div class="choices">
+              <label><input type="radio" name="palette" value="lavender" checked><span><i class="swatch swatch-lavender" aria-hidden="true"></i>Lavender</span></label>
+              <label><input type="radio" name="palette" value="mint"><span><i class="swatch swatch-mint" aria-hidden="true"></i>Mint</span></label>
+              <label><input type="radio" name="palette" value="blue"><span><i class="swatch swatch-blue" aria-hidden="true"></i>Blue</span></label>
+            </div>
+          </fieldset>
+        </form>
       </div>
-      <a class="source-link" href="https://github.com/rsp777/ExpenseTracker">Explore the repository</a>
+    </section>
+
+    <section class="section wrap" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-heading">
+        <h2 id="privacy-title">Your expenses stay on your device</h2>
+        <p>Expense Tracker stores records locally and works without an account or internet connection.</p>
+      </div>
+      <div class="information-grid">
+        <article class="info-card">
+          <h3>Protect access with App Lock</h3>
+          <p>Use Android biometrics or your screen lock to reopen the app. Choose when it relocks after moving to the background. App Lock protects access to the app. It does not encrypt the local database.</p>
+        </article>
+        <article class="info-card">
+          <h3>Choose what leaves the device</h3>
+          <p>Use an encrypted backup to move data and keep the passphrase somewhere safe. CSV files are plain text. Share them only with people you intend to give access to.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="release-band">
+      <section class="section wrap" id="release" aria-labelledby="release-title">
+        <div class="section-heading">
+          <h2 id="release-title">What’s new in 1.1.0</h2>
+          <p>Spending Analytics, recurring expenses, CSV export and encrypted backup, and App Lock are available in this release. Android version code 3.</p>
+        </div>
+        <div class="information-grid">
+          <article class="info-card">
+            <h3>Android reliability fixes</h3>
+            <p>Fixed a crash that could occur when opening the notification permission prompt, the CSV save picker, or the encrypted backup restore picker. Verified Room database upgrades from versions 2, 3, and 4 to 5 on a OnePlus 12.</p>
+            <a class="text-link" href="https://github.com/rsp777/ExpenseTracker/issues/21">See the crash fix <span aria-hidden="true">↗</span></a>
+          </article>
+          <article class="info-card">
+            <h3>Earlier releases</h3>
+            <ul class="release-list">
+              <li><a class="text-link" href="https://github.com/rsp777/ExpenseTracker/releases/tag/v1.0.1">1.0.1</a> added budgets, date editing, category management, search, and save validation.</li>
+              <li><a class="text-link" href="https://github.com/rsp777/ExpenseTracker/releases/tag/v1.0.0">1.0.0</a> introduced offline tracking, theme and currency choices, and custom categories.</li>
+            </ul>
+            <a class="text-link" href="https://github.com/rsp777/ExpenseTracker/releases/tag/v1.1.0">Read the 1.1.0 release notes <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <section class="section wrap" id="install" aria-labelledby="install-title">
+      <div class="section-heading">
+        <h2 id="install-title">Install on Android</h2>
+        <p>Use Android 8.0 (API 26) or newer. GitHub provides the 1.1.0 source release. You can build and install a debug copy from Android Studio.</p>
+      </div>
+      <ol class="install-steps">
+        <li><h3>Open the source</h3><p>Get the <a class="text-link" href="https://github.com/rsp777/ExpenseTracker/tree/v1.1.0">v1.1.0 source</a> and open it in Android Studio with JDK 17 and Android SDK 37 installed.</p></li>
+        <li><h3>Build and run</h3><p>Connect a phone or start an emulator and run <strong>app</strong> from Android Studio. For command-line builds and testing, follow the <a class="text-link" href="https://github.com/rsp777/ExpenseTracker/tree/v1.1.0#building--verification">build instructions</a>.</p></li>
+        <li><h3>Check the installed version</h3><p>Open <strong>Appearance</strong> and scroll to the bottom. Android requires a matching signing key for in-place upgrades. Export a backup before replacing an installation signed with another key.</p></li>
+      </ol>
+    </section>
+
+    <section class="section wrap" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="section-heading">
+        <h2 id="roadmap-title">On the roadmap</h2>
+        <p>These are planned improvements. Follow the GitHub milestones for the latest scope and status.</p>
+      </div>
+      <div class="roadmap-list">
+        <article><span class="roadmap-version">1.1.x</span><div><h3>More ways to explore spending</h3><p>Custom date ranges, transaction drilldown, and more accessible charts.</p></div><a class="text-link" href="https://github.com/rsp777/ExpenseTracker/milestone/6">Analytics milestone <span aria-hidden="true">↗</span></a></article>
+        <article><span class="roadmap-version">1.2–1.5</span><div><h3>Improve the tools you already use</h3><p>Configurable budget alerts, end dates for recurring expenses, restore previews, and clearer App Lock guidance.</p></div><a class="text-link" href="https://github.com/rsp777/ExpenseTracker/milestones">All milestones <span aria-hidden="true">↗</span></a></article>
+        <article><span class="roadmap-version">1.6+</span><div><h3>Broader device testing and forecasting</h3><p>Performance and accessibility work comes before offline spending forecasts and later optional features.</p></div><a class="text-link" href="https://github.com/rsp777/ExpenseTracker/issues/35">Forecasting issue <span aria-hidden="true">↗</span></a></article>
+      </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="./"><span class="brand-icon wallet" aria-hidden="true"></span>Expense Tracker</a>
+      <nav aria-label="Project">
+        <a href="https://github.com/rsp777/ExpenseTracker">Source</a>
+        <a href="https://github.com/rsp777/ExpenseTracker/releases">Releases</a>
+        <a href="https://github.com/rsp777/ExpenseTracker/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>
