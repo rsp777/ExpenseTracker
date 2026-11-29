@@ -102,7 +102,7 @@ class RecurringExpenseDeviceTest {
                 opening.close()
             }
             val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_4_5)
+                .addMigrations(ExpenseDatabase.MIGRATION_4_5, ExpenseDatabase.MIGRATION_5_6)
                 .build()
             try {
                 assertEquals(listOf(expense.copy(id = 1)), migrated.expenseDao().getAllExpenses().first())

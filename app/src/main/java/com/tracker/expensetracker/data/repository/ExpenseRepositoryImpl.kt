@@ -4,8 +4,12 @@ import com.tracker.expensetracker.data.local.dao.CategoryDao
 import com.tracker.expensetracker.data.local.dao.ExpenseDao
 import com.tracker.expensetracker.data.local.entity.CategoryEntity
 import com.tracker.expensetracker.data.local.entity.ExpenseEntity
+import com.tracker.expensetracker.domain.model.AnalyticsAmount
+import com.tracker.expensetracker.domain.model.AnalyticsDates
 import com.tracker.expensetracker.domain.model.Expense
 import com.tracker.expensetracker.domain.model.ExpenseCategory
+import com.tracker.expensetracker.domain.model.SpendingAnalytics
+import com.tracker.expensetracker.domain.model.summarizeSpending
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +18,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.Locale
 
 class ExpenseRepositoryImpl(
     private val expenseDao: ExpenseDao,
@@ -31,6 +37,22 @@ class ExpenseRepositoryImpl(
     override fun getExpensesByCategory(category: ExpenseCategory): Flow<List<Expense>> =
         getAllExpenses().map { expenses -> expenses.filter { it.category.hasSameId(category) } }
             .flowOn(ioDispatcher)
+
+    override fun observeSpendingAnalytics(dates: AnalyticsDates): Flow<SpendingAnalytics> =
+        expenseDao.observeAmountBuckets(dates.start, dates.end, Double.MAX_VALUE)
+            .combine(getAllCategories()) { buckets, categories ->
+                val categoriesById = categories.associateBy { it.id.uppercase(Locale.ROOT) }
+                val amounts = buckets.map { bucket ->
+                    AnalyticsAmount(
+                        date = bucket.date,
+                        categoryId = bucket.categoryId,
+                        category = categoriesById[bucket.categoryId] ?: bucket.category,
+                        total = BigDecimal.valueOf(bucket.amount) * BigDecimal.valueOf(bucket.occurrences),
+                        latestId = bucket.latestId
+                    )
+                }
+                summarizeSpending(dates, amounts)
+            }.flowOn(ioDispatcher)
 
     private fun observeExpenses(expenses: Flow<List<ExpenseEntity>>): Flow<List<Expense>> =
         expenses.combine(getAllCategories()) { entities, categories ->
