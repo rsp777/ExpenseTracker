@@ -315,7 +315,7 @@ h2 {
   line-height: 1.06;
 }
 h3 { font-size: clamp(1.08rem, 2vw, 1.32rem); line-height: 1.2; }
-.section-heading p, .appearance-panel p, .feature p, .info-card p, .roadmap-list p, .install-steps p {
+.section-heading p, .appearance-panel p, .feature p, .info-card p, .install-steps p {
   margin-top: .7rem;
   color: var(--muted);
 }
@@ -426,25 +426,6 @@ h3 { font-size: clamp(1.08rem, 2vw, 1.32rem); line-height: 1.2; }
 .install-steps li::marker { color: var(--primary); font-weight: 750; }
 .install-steps h3 { display: inline; }
 
-.roadmap-list article {
-  display: grid;
-  grid-template-columns: minmax(5.2rem, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: .8rem clamp(.75rem, 2vw, 1.5rem);
-  padding: 1rem 0;
-  border-top: 1px solid var(--line);
-}
-.roadmap-list p { margin-top: .35rem; }
-.roadmap-version {
-  justify-self: start;
-  padding: .33rem .67rem;
-  border-radius: 999px;
-  background: var(--container);
-  color: var(--on-container);
-  font-size: .85rem;
-  font-weight: 720;
-}
-
 .site-footer { margin-top: 1.5rem; border-top: 1px solid var(--surface-high); background: var(--surface-low); }
 .footer-inner { min-height: 5rem; }
 
@@ -458,8 +439,6 @@ h3 { font-size: clamp(1.08rem, 2vw, 1.32rem); line-height: 1.2; }
   .hero { padding-block: 2.7rem 1.5rem; }
   .hero h1 { max-width: 13ch; }
   .preview { border-radius: var(--round-lg); }
-  .roadmap-list article { grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr); }
-  .roadmap-list article > a { grid-column: 2; justify-self: start; }
 }
 @media (max-width: 33rem) {
   .header-inner nav { flex-basis: 100%; }
