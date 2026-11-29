@@ -16,11 +16,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -35,21 +37,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracker.expensetracker.R
 import com.tracker.expensetracker.ui.components.*
 
-private enum class ExpenseDestination { HOME, BUDGETS, RECURRING }
+private enum class ExpenseTab(val label: Int, val title: Int, val icon: ImageVector) {
+    HOME(R.string.navigation_home, R.string.dashboard_title, Icons.Default.Home),
+    ANALYTICS(R.string.navigation_analytics, R.string.navigation_analytics, Icons.AutoMirrored.Filled.ShowChart),
+    BUDGETS(R.string.navigation_budgets, R.string.navigation_budgets, Icons.Default.AccountBalanceWallet),
+    RECURRING(R.string.recurring_navigation, R.string.recurring_screen_title, Icons.Default.Repeat),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ExpenseScreen(
     viewModel: ExpenseViewModel,
     budgetViewModel: BudgetViewModel,
+    analyticsViewModel: AnalyticsViewModel,
+    dataBackupViewModel: DataBackupViewModel,
     recurringViewModel: RecurringExpensesViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appLockAction: @Composable () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val budgetState by budgetViewModel.state.collectAsStateWithLifecycle()
-    var destination by rememberSaveable { mutableStateOf(ExpenseDestination.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.HOME) }
     val dashboardScroll = rememberLazyListState()
-    BackHandler(enabled = destination != ExpenseDestination.HOME) { destination = ExpenseDestination.HOME }
+    BackHandler(enabled = selectedTab != ExpenseTab.HOME) { selectedTab = ExpenseTab.HOME }
     val focusManager = LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -70,11 +80,7 @@ internal fun ExpenseScreen(
             TopAppBar(
                 title = {
                     Text(
-                        when (destination) {
-                            ExpenseDestination.HOME -> "Expense Tracker"
-                            ExpenseDestination.BUDGETS -> "Budgets"
-                            ExpenseDestination.RECURRING -> stringResource(R.string.recurring_screen_title)
-                        },
+                        stringResource(selectedTab.title),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -97,6 +103,8 @@ internal fun ExpenseScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
+                    DataBackupActions(dataBackupViewModel)
+                    appLockAction()
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -107,34 +115,21 @@ internal fun ExpenseScreen(
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = destination == ExpenseDestination.HOME,
-                    onClick = { destination = ExpenseDestination.HOME },
-                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                    label = { Text("Home") }
-                )
-                NavigationBarItem(
-                    selected = destination == ExpenseDestination.BUDGETS,
-                    onClick = {
-                        focusManager.clearFocus()
-                        destination = ExpenseDestination.BUDGETS
-                    },
-                    icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
-                    label = { Text("Budgets") }
-                )
-                NavigationBarItem(
-                    selected = destination == ExpenseDestination.RECURRING,
-                    onClick = {
-                        focusManager.clearFocus()
-                        destination = ExpenseDestination.RECURRING
-                    },
-                    icon = { Icon(Icons.Default.Repeat, contentDescription = null) },
-                    label = { Text(stringResource(R.string.recurring_navigation)) },
-                )
+                ExpenseTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = tab == selectedTab,
+                        onClick = {
+                            focusManager.clearFocus()
+                            selectedTab = tab
+                        },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(stringResource(tab.label)) }
+                    )
+                }
             }
         },
         floatingActionButton = {
-            if (destination == ExpenseDestination.HOME) {
+            if (selectedTab == ExpenseTab.HOME) {
                 ExtendedFloatingActionButton(
                     onClick = viewModel::onOpenAddExpense,
                     modifier = Modifier.semantics { contentDescription = newExpenseLabel },
@@ -159,14 +154,22 @@ internal fun ExpenseScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        if (destination == ExpenseDestination.BUDGETS) {
+        if (selectedTab == ExpenseTab.BUDGETS) {
             BudgetScreen(
                 state = budgetState,
                 onSave = budgetViewModel::saveLimit,
                 onRemove = budgetViewModel::removeLimit,
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
-        } else if (destination == ExpenseDestination.RECURRING) {
+        } else if (selectedTab == ExpenseTab.ANALYTICS) {
+            val analytics by analyticsViewModel.state.collectAsStateWithLifecycle()
+            AnalyticsScreen(
+                state = analytics,
+                currency = uiState.currency,
+                onRangeSelected = analyticsViewModel::onRangeSelected,
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+            )
+        } else if (selectedTab == ExpenseTab.RECURRING) {
             RecurringExpensesScreen(
                 viewModel = recurringViewModel,
                 modifier = Modifier.fillMaxSize().padding(innerPadding),

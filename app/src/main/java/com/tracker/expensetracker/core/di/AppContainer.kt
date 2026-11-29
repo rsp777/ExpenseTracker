@@ -1,6 +1,7 @@
 package com.tracker.expensetracker.core.di
 
 import android.content.Context
+import com.tracker.expensetracker.data.backup.DataBackupRepository
 import com.tracker.expensetracker.data.local.ExpenseDatabase
 import com.tracker.expensetracker.data.repository.BudgetRepositoryImpl
 import com.tracker.expensetracker.data.repository.ExpenseRepositoryImpl
@@ -13,6 +14,7 @@ import com.tracker.expensetracker.domain.repository.UserPreferencesRepository
 import com.tracker.expensetracker.notifications.BudgetAlertWorker
 
 interface AppContainer {
+    val dataBackupRepository: DataBackupRepository
     val budgetRepository: BudgetRepository
     val expenseRepository: ExpenseRepository
     val recurringExpenseRepository: RecurringExpenseRepository
@@ -42,7 +44,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         RecurringExpenseRepositoryImpl(database)
     }
 
-    override val userPreferencesRepository: UserPreferencesRepository by lazy {
+    override val userPreferencesRepository: UserPreferencesRepositoryImpl by lazy {
         UserPreferencesRepositoryImpl(context)
+    }
+
+    override val dataBackupRepository: DataBackupRepository by lazy {
+        DataBackupRepository(context, database, expenseRepository, userPreferencesRepository, scheduleBudgetAlerts)
     }
 }
