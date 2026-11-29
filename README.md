@@ -1,12 +1,12 @@
 # Expense Tracker
 
 [![Latest release](https://img.shields.io/github/v/release/rsp777/ExpenseTracker)](https://github.com/rsp777/ExpenseTracker/releases/latest)
-[![Development version](https://img.shields.io/badge/Dev-v1.0.1-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
+[![Development version](https://img.shields.io/badge/Dev-v1.1.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-green.svg)](README.md)
 
 Expense Tracker is an offline-first Android app for recording expenses and reviewing spending. It uses Jetpack Compose, Material 3, and Room.
 
-Version `1.0.1` uses Android version code `2`. Development builds show `1.0.1-dev.<commit>`. Open **Appearance** and scroll to the bottom to check the installed version. Published builds are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
+Builds from `dev` use `1.1.0-dev.<commit>` and Android version code `3`. Open **Appearance** and scroll to the bottom to check the installed version. Published builds are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
 
 ## Architecture & Technology Stack
 - UI Framework: Modern Jetpack Compose with Material 3.
@@ -20,6 +20,10 @@ Version `1.0.1` uses Android version code `2`. Development builds show `1.0.1-de
 ## Features
 - The dashboard shows total spending, the transaction count, the top spending category, and progress toward the overall budget when one is set.
 - Open **Budgets** to set an overall monthly limit or limits by category. The app warns at 80%, shows when a limit is reached or exceeded, and can post a local alert for overspending when notifications are enabled. [Issue #3](https://github.com/rsp777/ExpenseTracker/issues/3)
+- Open **Analytics** to compare monthly spending, see category totals, and explore the daily trend across five date ranges. [Issue #2](https://github.com/rsp777/ExpenseTracker/issues/2)
+- Use **Export and backup** to save or share a transaction CSV and create or restore an encrypted offline backup. [Issue #1](https://github.com/rsp777/ExpenseTracker/issues/1)
+- Turn on **App lock** to require Android biometric or screen-lock authentication. Choose a background timeout to control when the app relocks. [Issue #5](https://github.com/rsp777/ExpenseTracker/issues/5)
+- Open **Recurring** to schedule daily, weekly, monthly, or yearly expenses. Edit, pause, resume, or cancel a schedule, and enable notifications for automatic entries. [Issue #4](https://github.com/rsp777/ExpenseTracker/issues/4)
 - **Custom Modernized Theme Engine**: Comprehensive appearance customization featuring:
   - 6 Material 3 color palettes: **Material Dynamic** (Android 12+ wallpaper sync), **Emerald Mint**, **Sapphire Blue**, **Amethyst Violet**, **Sunset Copper**, and **Midnight Obsidian**.
   - 3 Appearance Modes: **Auto (System)**, **Light Mode**, and **Dark Mode** with full tonal surface elevation and contrast.
@@ -55,5 +59,6 @@ Gradle writes the APK under `app/build/outputs/apk/release/` and the bundle unde
 
 | Version | Highlights | Android build |
 | --- | --- | --- |
+| `1.1.0` (development) | Spending Analytics, CSV export and encrypted offline backup, biometric app lock, and automatic recurring expenses. Room upgrades existing databases to schema 5. | Version code 3, target SDK 37 |
 | `1.0.1` | Monthly and category budgets with local alerts, expense date editing, category lifecycle management, and combined search and filters. The dashboard has a single transaction count, and the version appears in Appearance. Room migrates existing data to schema 4 for budgets. Includes fixes for category persistence and expense validation. [Budget limits](https://github.com/rsp777/ExpenseTracker/issues/3), [UI cleanup](https://github.com/rsp777/ExpenseTracker/issues/14), [Persistence fixes](https://github.com/rsp777/ExpenseTracker/issues/9) | Version code 2, target SDK 37 |
 | [`v1.0.0`](https://github.com/rsp777/ExpenseTracker/releases/tag/v1.0.0) | Initial release with multi-currency display, custom category creation, offline Room storage, and Material 3 themes. | Version code 1, target SDK 37 |
