@@ -14,12 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.tracker.expensetracker.notifications.BudgetAlertWorker
+import com.tracker.expensetracker.ui.AnalyticsViewModel
 import com.tracker.expensetracker.ui.AppLockAuthentication
 import com.tracker.expensetracker.ui.AppLockGate
 import com.tracker.expensetracker.ui.AppLockPrompt
 import com.tracker.expensetracker.ui.AppLockSettingsAction
 import com.tracker.expensetracker.ui.AppLockViewModel
 import com.tracker.expensetracker.ui.BudgetViewModel
+import com.tracker.expensetracker.ui.DataBackupViewModel
 import com.tracker.expensetracker.ui.ExpenseScreen
 import com.tracker.expensetracker.ui.ExpenseViewModel
 import com.tracker.expensetracker.ui.theme.ExpenseTrackerTheme
@@ -30,6 +32,8 @@ import kotlinx.coroutines.launch
 class MainActivity : FragmentActivity() {
     private val viewModel: ExpenseViewModel by viewModels { ExpenseViewModel.Factory }
     private val budgetViewModel: BudgetViewModel by viewModels { BudgetViewModel.Factory }
+    private val analyticsViewModel: AnalyticsViewModel by viewModels { AnalyticsViewModel.Factory }
+    private val dataBackupViewModel: DataBackupViewModel by viewModels { DataBackupViewModel.Factory }
     private val appLockViewModel: AppLockViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +62,8 @@ class MainActivity : FragmentActivity() {
                     ExpenseScreen(
                         viewModel = viewModel,
                         budgetViewModel = budgetViewModel,
+                        analyticsViewModel = analyticsViewModel,
+                        dataBackupViewModel = dataBackupViewModel,
                         appLockAction = {
                             AppLockSettingsAction(
                                 state = lockState,
@@ -94,6 +100,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         budgetViewModel.refreshMonth()
+        analyticsViewModel.refreshDate()
         BudgetAlertWorker.schedule(applicationContext)
     }
 }
