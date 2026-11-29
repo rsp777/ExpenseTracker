@@ -1,0 +1,38 @@
+# Expense Tracker release regression suite
+
+The suite covers the app’s ten implemented GitHub issues. It uses the existing AppContainer for dependency injection, JUnit 4 and MockK for JVM checks, Room with isolated databases for persistence checks, and Compose with UI Automator for the app and Android system surfaces. The release-blocking launcher regression is tracked in [#21](https://github.com/rsp777/ExpenseTracker/issues/21).
+
+## Run the suite
+
+Run on Windows from the repository root. Use `./gradlew` with the same options on macOS or Linux.
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+.\gradlew.bat -I gradle/regression-device.init.gradle :app:connectedDebugAndroidTest
+.\gradlew.bat :app:assembleRelease :app:bundleRelease
+```
+
+For device tests, connect one unlocked test device and use a fresh install of `com.tracker.expensetracker.regression110qa` for the notification-prompt case. The init script gives the test build that package ID. Existing release and QA app data stay in their own packages. The database tests use disposable synthetic fixtures. File-picker tests open and cancel the system UI without creating public files. The notification test cancels the prompt.
+
+Save JVM and device results from `app/build/reports/tests/testDebugUnitTest/` and `app/build/reports/androidTests/connected/` respectively. Use the app version from **Appearance**, the source SHA, the Android version, and the device model in the release record.
+
+## Coverage and expected results
+
+| Feature | Positive cases | Negative and edge cases | Evidence |
+| --- | --- | --- | --- |
+| [#1 Export and backup](https://github.com/rsp777/ExpenseTracker/issues/1) | CSV quoting and formatting, all three document launchers, encrypted round trip and restore of preferences | Cancel file pickers, wrong passphrase, tampering, malformed or oversized inputs, unknown format version, spreadsheet formula cells, repeat restore and conflict retention | AppEntryPointRegressionDeviceTest, DataBackupTest, DataBackupDeviceTest |
+| [#2 Analytics](https://github.com/rsp777/ExpenseTracker/issues/2) | Exact decimal totals by category, day and month, daily average, chart interactions | Empty periods, zero-spend days, invalid and future expenses, inclusive date boundaries, leap day and year crossing | SpendingAnalyticsTest, ReleaseFinanceRegressionTest, manual chart checks |
+| [#3 Budgets](https://github.com/rsp777/ExpenseTracker/issues/3) | Monthly and category totals, Android notification prompt, migration of expenses, budgets, and category metadata | 80%, 100% and over-limit boundaries, case-independent archived category IDs, month rollover, permission cancellation | BudgetTest, BudgetMigrationTest, ReleaseFinanceRegressionTest, AppEntryPointRegressionDeviceTest |
+| [#4 Recurring expenses](https://github.com/rsp777/ExpenseTracker/issues/4) | Cadence calculation, automatic post, pause/resume/edit/cancel, migration to recurring schema | Same-day retries and concurrent workers, late catch-up, leap day, year/month boundaries and cancellation | RecurrenceCadenceTest, RecurringExpenseDeviceTest, manual notification check |
+| [#5 App Lock](https://github.com/rsp777/ExpenseTracker/issues/5) | Lock gate and successful re-entry, immediate and timed session transitions | Cold start, relocking at timeout, rotation, gated transaction UI, canceled authentication, unavailable or locked-out credentials | AppLockSessionTest, AppLockGateDeviceTest, manual OS authentication and privacy checks |
+| [#6 Expense dates](https://github.com/rsp777/ExpenseTracker/issues/6) | Create and edit chosen dates, persisted dates drive filters | Date picker cancel, year and timezone boundaries, keyboard and smaller windows | ExpenseViewModelTest, ConvertersTest, manual date flows |
+| [#7 Categories](https://github.com/rsp777/ExpenseTracker/issues/7) | Create/rename/archive/restore category, stable category identity on historical entries | Built-in protection, duplicate normalized ID, archived category absent from new-expense choices, punctuation and legacy snapshots | ExpenseViewModelTest, ExpenseRepositoryImplTest, ConvertersTest, manual selection checks |
+| [#8 Search](https://github.com/rsp777/ExpenseTracker/issues/8) | Search titles and notes, combine date and category filters, check aggregate and count | Blank/mixed-case query, no results and clearing controls, offline behavior | ExpenseViewModelTest, manual offline and UI checks |
+| [#9 Save and persistence](https://github.com/rsp777/ExpenseTracker/issues/9) | Save valid expenses once, preserve stored amount, date and category metadata | Reject invalid amount/title and duplicate category IDs, prevent repeated saves, reload names with punctuation | ExpenseViewModelTest, ExpenseRepositoryImplTest, ConvertersTest, migration and manual checks |
+| [#14 Dashboard and settings](https://github.com/rsp777/ExpenseTracker/issues/14) | Home entry points, version once in Appearance, search and editable currency/theme | Fresh and filtered empty states, singular/plural count, inline errors, TalkBack, large text and compact viewport | AppEntryPointRegressionDeviceTest, manual display and accessibility checks |
+
+## Device and release follow-ups
+
+Record any failed and skipped tests separately. Use a OnePlus or another modern phone for the Android notification and file-picker surfaces. Keep real biometric or device credential input on the test phone.
+
+Exercise the manual checks for actual notification delivery, fingerprint or screen-lock fallback, TalkBack and compact layouts, an external file round trip, and supported Android version upgrades. The isolated device suite does not require a production database. Verify an in-place release upgrade by checking the package ID, version code, installed signing certificate, app startup and access to existing data.
