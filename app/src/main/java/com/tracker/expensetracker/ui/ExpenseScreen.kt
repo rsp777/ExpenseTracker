@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material3.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,19 +37,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracker.expensetracker.R
 import com.tracker.expensetracker.ui.components.*
 
-private enum class ExpenseTab(val label: String, val title: String, val icon: ImageVector) {
-    HOME("Home", "Expense Tracker", Icons.Default.Home),
-    ANALYTICS("Analytics", "Analytics", Icons.AutoMirrored.Filled.ShowChart),
-    BUDGETS("Budgets", "Budgets", Icons.Default.AccountBalanceWallet)
+private enum class ExpenseTab(val label: Int, val title: Int, val icon: ImageVector) {
+    HOME(R.string.navigation_home, R.string.dashboard_title, Icons.Default.Home),
+    ANALYTICS(R.string.navigation_analytics, R.string.navigation_analytics, Icons.AutoMirrored.Filled.ShowChart),
+    BUDGETS(R.string.navigation_budgets, R.string.navigation_budgets, Icons.Default.AccountBalanceWallet),
+    RECURRING(R.string.recurring_navigation, R.string.recurring_screen_title, Icons.Default.Repeat),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExpenseScreen(
+internal fun ExpenseScreen(
     viewModel: ExpenseViewModel,
     budgetViewModel: BudgetViewModel,
     analyticsViewModel: AnalyticsViewModel,
     dataBackupViewModel: DataBackupViewModel,
+    recurringViewModel: RecurringExpensesViewModel,
     modifier: Modifier = Modifier,
     appLockAction: @Composable () -> Unit = {},
 ) {
@@ -76,7 +80,7 @@ fun ExpenseScreen(
             TopAppBar(
                 title = {
                     Text(
-                        selectedTab.title,
+                        stringResource(selectedTab.title),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -119,7 +123,7 @@ fun ExpenseScreen(
                             selectedTab = tab
                         },
                         icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) }
+                        label = { Text(stringResource(tab.label)) }
                     )
                 }
             }
@@ -163,7 +167,12 @@ fun ExpenseScreen(
                 state = analytics,
                 currency = uiState.currency,
                 onRangeSelected = analyticsViewModel::onRangeSelected,
-                modifier = Modifier.fillMaxSize().padding(innerPadding)
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+            )
+        } else if (selectedTab == ExpenseTab.RECURRING) {
+            RecurringExpensesScreen(
+                viewModel = recurringViewModel,
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
             )
         } else {
             LazyColumn(
