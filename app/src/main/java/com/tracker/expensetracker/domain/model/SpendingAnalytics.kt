@@ -40,9 +40,19 @@ fun calculateSpendingAnalytics(
     range: AnalyticsRange,
     today: LocalDate
 ): SpendingAnalytics {
-    val start = range.startDate(today)
-    val dayCount = ChronoUnit.DAYS.between(start, today).toInt() + 1
-    val included = expenses.filter { it.date in start..today && it.amount.isFinite() && it.amount > 0 }
+    return calculateSpendingAnalytics(expenses, AnalyticsDates(range.startDate(today), today))
+}
+
+data class AnalyticsDates(val start: LocalDate, val end: LocalDate) {
+    init {
+        require(start <= end)
+    }
+}
+
+fun calculateSpendingAnalytics(expenses: List<Expense>, dates: AnalyticsDates): SpendingAnalytics {
+    val (start, end) = dates
+    val dayCount = ChronoUnit.DAYS.between(start, end).toInt() + 1
+    val included = expenses.filter { it.date in start..end && it.amount.isFinite() && it.amount > 0 }
 
     val amountsByDay = included.groupingBy { it.date }.fold(BigDecimal.ZERO) { total, expense ->
         total + BigDecimal.valueOf(expense.amount)

@@ -163,12 +163,27 @@ internal fun ExpenseScreen(
             )
         } else if (selectedTab == ExpenseTab.ANALYTICS) {
             val analytics by analyticsViewModel.state.collectAsStateWithLifecycle()
-            AnalyticsScreen(
-                state = analytics,
-                currency = uiState.currency,
-                onRangeSelected = analyticsViewModel::onRangeSelected,
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-            )
+            val transactions by analyticsViewModel.transactions.collectAsStateWithLifecycle()
+            val contentModifier = Modifier.fillMaxSize().padding(innerPadding)
+            val selectedTransactions = transactions
+            if (selectedTransactions != null) {
+                BackHandler(onBack = analyticsViewModel::closeTransactions)
+                AnalyticsTransactionList(
+                    transactions = selectedTransactions,
+                    currency = uiState.currency,
+                    onBack = analyticsViewModel::closeTransactions,
+                    modifier = contentModifier
+                )
+            } else {
+                AnalyticsScreen(
+                    state = analytics,
+                    currency = uiState.currency,
+                    onRangeSelected = analyticsViewModel::onRangeSelected,
+                    onCustomDatesSelected = analyticsViewModel::onCustomDatesSelected,
+                    onViewTransactions = analyticsViewModel::openTransactions,
+                    modifier = contentModifier
+                )
+            }
         } else if (selectedTab == ExpenseTab.RECURRING) {
             RecurringExpensesScreen(
                 viewModel = recurringViewModel,

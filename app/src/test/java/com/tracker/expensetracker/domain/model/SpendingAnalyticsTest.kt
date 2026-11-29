@@ -65,6 +65,27 @@ class SpendingAnalyticsTest {
         assertTrue(result.categories.isEmpty())
     }
 
+    @Test
+    fun customSameDayRangeKeepsLeapDayAndArchivedCategory() {
+        val leapDay = LocalDate.of(2024, 2, 29)
+        val archived = ExpenseCategory.FOOD.copy(isArchived = true)
+        val result = calculateSpendingAnalytics(
+            listOf(expense(9.0, leapDay.minusDays(1)), expense(20.0, leapDay, archived), expense(8.0, leapDay.plusDays(1))),
+            AnalyticsDates(leapDay, leapDay)
+        )
+
+        assertEquals(listOf(leapDay), result.days.map { it.period })
+        assertEquals(0, result.dailyAverage.compareTo(BigDecimal("20")))
+        assertTrue(result.categories.single().category.isArchived)
+        assertTrue(AppCurrency.INR.format(result.total).contains("₹"))
+        assertTrue(calculateSpendingAnalytics(emptyList(), AnalyticsDates(leapDay, leapDay)).categories.isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun reversedCustomRangeIsRejected() {
+        AnalyticsDates(today, today.minusDays(1))
+    }
+
     private fun expense(amount: Double, date: LocalDate, category: ExpenseCategory = ExpenseCategory.FOOD) =
         Expense(title = "Test", amount = amount, date = date, category = category)
 }
