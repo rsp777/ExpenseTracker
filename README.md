@@ -45,6 +45,8 @@ Run the debug build and unit tests from the project root.
 
 On macOS or Linux, use `./gradlew` with the same tasks. The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
+See the [release regression suite](REGRESSION_SUITE.md) for Android device checks, upgrade coverage, and isolated test builds.
+
 ### Release artifacts
 
 On the release revision, run the unit tests and build the release APK and Android App Bundle.
@@ -59,6 +61,6 @@ Gradle writes the APK under `app/build/outputs/apk/release/` and the bundle unde
 
 | Version | Highlights | Android build |
 | --- | --- | --- |
-| `1.1.0` (development) | Spending Analytics, CSV export and encrypted offline backup, biometric app lock, and automatic recurring expenses. Room upgrades existing databases to schema 5. | Version code 3, target SDK 37 |
+| `1.1.0` | Spending Analytics, CSV export and encrypted offline backup, biometric app lock, and automatic recurring expenses. Room upgrades existing databases to schema 5. | Version code 3, target SDK 37 |
 | `1.0.1` | Monthly and category budgets with local alerts, expense date editing, category lifecycle management, and combined search and filters. The dashboard has a single transaction count, and the version appears in Appearance. Room migrates existing data to schema 4 for budgets. Includes fixes for category persistence and expense validation. [Budget limits](https://github.com/rsp777/ExpenseTracker/issues/3), [UI cleanup](https://github.com/rsp777/ExpenseTracker/issues/14), [Persistence fixes](https://github.com/rsp777/ExpenseTracker/issues/9) | Version code 2, target SDK 37 |
 | [`v1.0.0`](https://github.com/rsp777/ExpenseTracker/releases/tag/v1.0.0) | Initial release with multi-currency display, custom category creation, offline Room storage, and Material 3 themes. | Version code 1, target SDK 37 |

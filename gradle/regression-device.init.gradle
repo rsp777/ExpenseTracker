@@ -1,0 +1,9 @@
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin("com.android.application") {
+        project.extensions.getByName("androidComponents").finalizeDsl { android ->
+            android.defaultConfig.applicationId = "com.tracker.expensetracker.regression110qa"
+            android.buildFeatures.resValues = true
+            android.buildTypes.getByName("debug").resValue("string", "app_name", "Expense Tracker Regression QA")
+        }
+    }
+}
