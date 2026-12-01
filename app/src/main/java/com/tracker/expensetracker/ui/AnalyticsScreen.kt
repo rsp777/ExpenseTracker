@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,11 +43,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tracker.expensetracker.R
+import com.tracker.expensetracker.domain.model.AnalyticsDates
 import com.tracker.expensetracker.domain.model.AnalyticsRange
 import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.CategorySpending
@@ -64,9 +69,23 @@ fun AnalyticsScreen(
     state: AnalyticsUiState,
     currency: AppCurrency,
     onRangeSelected: (AnalyticsRange) -> Unit,
+    onCustomDatesSelected: (AnalyticsDates) -> Unit,
+    onViewTransactions: (AnalyticsTransactionFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val spending = state.spending
+    val dates = state.dates
+    if (showDatePicker && dates != null) {
+        AnalyticsDateDialog(
+            dates = dates,
+            onApply = {
+                onCustomDatesSelected(it)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(16.dp),
@@ -84,9 +103,16 @@ fun AnalyticsScreen(
                         label = { Text(range.label) }
                     )
                 }
+                FilterChip(
+                    selected = state.range == null,
+                    onClick = { showDatePicker = true },
+                    enabled = dates != null,
+                    label = { Text(stringResource(R.string.analytics_custom_dates)) }
+                )
             }
+            if (dates != null) Text(analyticsDateLabel(dates), style = MaterialTheme.typography.bodySmall)
         }
-        if (spending == null) {
+        if (spending == null || dates == null) {
             item { Text("Loading spending…") }
         } else if (spending.categories.isEmpty()) {
             item { Text("No spending in this period", style = MaterialTheme.typography.bodyLarge) }
@@ -98,13 +124,29 @@ fun AnalyticsScreen(
                 }
             }
             item {
-                AnalyticsCard("Monthly spending") { MonthlyBars(spending.months, currency) }
+                AnalyticsCard("Monthly spending") {
+                    MonthlyBars(spending.months, currency) { month ->
+                        val monthDates = AnalyticsDates(
+                            maxOf(dates.start, month.atDay(1)),
+                            minOf(dates.end, month.atEndOfMonth())
+                        )
+                        onViewTransactions(AnalyticsTransactionFilter(monthDates))
+                    }
+                }
             }
             item {
-                AnalyticsCard("Spending by category") { CategoryBreakdown(spending.categories, spending.total, currency) }
+                AnalyticsCard("Spending by category") {
+                    CategoryBreakdown(spending.categories, spending.total, currency) { selected ->
+                        onViewTransactions(AnalyticsTransactionFilter(dates, selected.category))
+                    }
+                }
             }
             item {
-                AnalyticsCard("Daily spending") { DailyTrend(spending.days, currency) }
+                AnalyticsCard("Daily spending") {
+                    DailyTrend(spending.days, currency) { day ->
+                        onViewTransactions(AnalyticsTransactionFilter(AnalyticsDates(day, day)))
+                    }
+                }
             }
         }
     }
@@ -121,7 +163,11 @@ private fun AnalyticsCard(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-private fun MonthlyBars(points: List<SpendingPoint<YearMonth>>, currency: AppCurrency) {
+private fun MonthlyBars(
+    points: List<SpendingPoint<YearMonth>>,
+    currency: AppCurrency,
+    onViewMonth: (YearMonth) -> Unit
+) {
     var selectedIndex by rememberSaveable(points.first().period.toString(), points.last().period.toString()) {
         mutableIntStateOf(points.lastIndex)
     }
@@ -129,11 +175,11 @@ private fun MonthlyBars(points: List<SpendingPoint<YearMonth>>, currency: AppCur
     val active = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.primaryContainer
     val track = MaterialTheme.colorScheme.surfaceVariant
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+    LazyRow(
+        Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        points.forEachIndexed { index, point ->
+        itemsIndexed(points, key = { _, point -> point.period.toString() }) { index, point ->
             val selected = index == selectedIndex
             Column(
                 Modifier.width(56.dp)
@@ -161,10 +207,18 @@ private fun MonthlyBars(points: List<SpendingPoint<YearMonth>>, currency: AppCur
     val detail = points[selectedIndex.coerceIn(points.indices)]
     Text("${detail.period.format(MONTH_DETAIL)} · ${currency.format(detail.amount)}")
     Text("Totals include days within the selected range.", style = MaterialTheme.typography.bodySmall)
+    TextButton(onClick = { onViewMonth(detail.period) }) {
+        Text(stringResource(R.string.analytics_month_transactions))
+    }
 }
 
 @Composable
-private fun CategoryBreakdown(categories: List<CategorySpending>, total: BigDecimal, currency: AppCurrency) {
+private fun CategoryBreakdown(
+    categories: List<CategorySpending>,
+    total: BigDecimal,
+    currency: AppCurrency,
+    onViewCategory: (CategorySpending) -> Unit
+) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = categories.firstOrNull { it.category.id == selectedId }
     val circleWeights = categories.map { chartFraction(it.amount, total) }
@@ -243,10 +297,19 @@ private fun CategoryBreakdown(categories: List<CategorySpending>, total: BigDeci
             }
         }
     }
+    if (selected != null) {
+        TextButton(onClick = { onViewCategory(selected) }) {
+            Text(stringResource(R.string.analytics_category_transactions))
+        }
+    }
 }
 
 @Composable
-private fun DailyTrend(points: List<SpendingPoint<LocalDate>>, currency: AppCurrency) {
+private fun DailyTrend(
+    points: List<SpendingPoint<LocalDate>>,
+    currency: AppCurrency,
+    onViewDay: (LocalDate) -> Unit
+) {
     var selectedIndex by rememberSaveable(points.first().period.toString(), points.last().period.toString()) {
         mutableIntStateOf(points.lastIndex)
     }
@@ -299,6 +362,9 @@ private fun DailyTrend(points: List<SpendingPoint<LocalDate>>, currency: AppCurr
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(enabled = selected > 0, onClick = { selectedIndex = selected - 1 }) { Text("Previous day") }
         TextButton(enabled = selected < points.lastIndex, onClick = { selectedIndex = selected + 1 }) { Text("Next day") }
+    }
+    TextButton(onClick = { onViewDay(point.period) }) {
+        Text(stringResource(R.string.analytics_day_transactions))
     }
 }
 

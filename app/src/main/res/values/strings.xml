@@ -1,5 +1,16 @@
 <resources>
     <string name="app_name">Expense Tracker</string>
+    <string name="analytics_custom_dates">Custom dates</string>
+    <string name="analytics_apply_dates">Apply dates</string>
+    <string name="analytics_date_span">%1$s – %2$s</string>
+    <string name="analytics_detail">%1$s · %2$s</string>
+    <string name="analytics_back">Back to Analytics</string>
+    <string name="analytics_transactions">Matching transactions</string>
+    <string name="analytics_loading_transactions">Loading transactions…</string>
+    <string name="analytics_no_transactions">No transactions for these dates and category</string>
+    <string name="analytics_month_transactions">View month transactions</string>
+    <string name="analytics_category_transactions">View category transactions</string>
+    <string name="analytics_day_transactions">View day transactions</string>
     <string name="backup_title">Export and backup</string>
     <string name="backup_csv_description">CSV files contain readable transaction data.</string>
     <string name="backup_save_csv">Save transactions as CSV</string>
