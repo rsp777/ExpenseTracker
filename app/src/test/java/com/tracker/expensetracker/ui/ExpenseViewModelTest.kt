@@ -160,6 +160,49 @@ class ExpenseViewModelTest {
     }
 
     @Test
+    fun dateFilters_refreshOnResumeAcrossDayWeekAndMonthBoundaries() = runTest(testDispatcher) {
+        val previousDate = LocalDate.of(2026, 5, 31)
+        val nextDate = previousDate.plusDays(1)
+        var today = previousDate
+        val expenses = listOf(
+            Expense(id = 1, title = "Coffee", amount = 5.0, category = ExpenseCategory.FOOD, date = previousDate),
+            Expense(id = 2, title = "Coffee", amount = 7.0, category = ExpenseCategory.FOOD, date = nextDate),
+            Expense(id = 3, title = "Coffee", amount = 12.0, category = ExpenseCategory.SHOPPING, date = nextDate),
+            Expense(id = 4, title = "Dinner", amount = 16.0, category = ExpenseCategory.FOOD, date = nextDate)
+        )
+        every { repository.getAllExpenses() } returns flowOf(expenses)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, currentDate = { today })
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+        viewModel.onSearchQueryChanged("coffee")
+        viewModel.onCategoryFilterSelected(ExpenseCategory.FOOD)
+
+        for (filter in listOf(ExpenseFilter.TODAY, ExpenseFilter.THIS_WEEK, ExpenseFilter.THIS_MONTH)) {
+            today = previousDate
+            viewModel.refreshDate()
+            viewModel.onDateFilterSelected(filter)
+            advanceUntilIdle()
+
+            val previous = viewModel.uiState.value
+            assertEquals(filter.name, listOf(1L), previous.expenses.map { it.id })
+            assertEquals(5.0, previous.summary.totalSpent, 0.001)
+
+            today = nextDate
+            viewModel.refreshDate()
+            advanceUntilIdle()
+
+            val refreshed = viewModel.uiState.value
+            assertEquals(filter.name, listOf(2L), refreshed.expenses.map { it.id })
+            assertEquals(7.0, refreshed.summary.totalSpent, 0.001)
+            assertEquals(1, refreshed.summary.totalCount)
+            assertEquals(filter, refreshed.filter)
+            assertEquals(ExpenseCategory.FOOD, refreshed.selectedCategory)
+            assertEquals("coffee", refreshed.searchQuery)
+        }
+    }
+
+    @Test
     fun onClearFilters_restoresAllExpensesAndTheirSummary() = runTest(testDispatcher) {
         val today = LocalDate.now()
         val expenses = listOf(
