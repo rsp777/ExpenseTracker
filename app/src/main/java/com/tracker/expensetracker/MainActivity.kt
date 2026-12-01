@@ -68,7 +68,7 @@ class MainActivity : FragmentActivity() {
                         analyticsViewModel = analyticsViewModel,
                         dataBackupViewModel = dataBackupViewModel,
                         recurringViewModel = recurringViewModel,
-                        appLockAction = {
+                        appLockSettings = {
                             AppLockSettingsAction(
                                 state = lockState,
                                 onAuthentication = appLockPrompt::authenticate,

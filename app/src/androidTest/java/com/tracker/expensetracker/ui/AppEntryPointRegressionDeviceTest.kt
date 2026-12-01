@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -70,7 +73,7 @@ class AppEntryPointRegressionDeviceTest {
                 PackageManager.PERMISSION_GRANTED &&
                 !prefs.getBoolean("permission_requested", false)
         )
-        app.onNodeWithText("Budgets").performClick()
+        app.onNode(navigationDestination("Budgets")).performClick()
         app.onNodeWithText("Budget alert settings").performClick()
         assertTrue("Android should show the notification permission surface.",
             device.wait(Until.hasObject(By.res(PERMISSION_ALLOW_BUTTON)), WAIT_FOR_SYSTEM_UI_MS))
@@ -83,9 +86,36 @@ class AppEntryPointRegressionDeviceTest {
         app.onNodeWithText("Search titles and notes").assertIsDisplayed()
         app.onNodeWithContentDescription("New Expense").assertIsDisplayed()
         app.onAllNodes(hasText("Version ${BuildConfig.VERSION_NAME}")).assertCountEquals(0)
-        app.onNodeWithContentDescription("Appearance").performClick()
+        app.onNodeWithContentDescription("Appearance").assertDoesNotExist()
+        app.onNodeWithContentDescription("App lock").assertDoesNotExist()
+
+        app.onNode(navigationDestination("Settings")).performClick()
+        app.onNodeWithText("Appearance").performClick()
         app.onAllNodes(hasText("Version ${BuildConfig.VERSION_NAME}")).assertCountEquals(1)
     }
+
+    @Test
+    fun settingsKeepsSelectionAfterRecreationAndOpensCurrencyAndAppLock() {
+        app.onNode(navigationDestination("Settings")).performClick()
+        app.activityRule.scenario.recreate()
+        app.onNode(navigationDestination("Settings")).assertIsSelected()
+
+        app.onNodeWithText("Currency").performClick()
+        app.onNodeWithText("Select Currency").assertIsDisplayed()
+        app.onNodeWithText("Close").performClick()
+
+        app.onNodeWithText("App lock").performClick()
+        app.onNodeWithText("Require authentication").assertIsDisplayed()
+        app.onNodeWithText(app.activity.getString(android.R.string.ok)).performClick()
+        app.onNodeWithText("Require authentication").assertDoesNotExist()
+
+        app.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        app.onNode(navigationDestination("Home")).assertIsSelected()
+        app.onNodeWithContentDescription("New Expense").assertIsDisplayed()
+    }
+
+    private fun navigationDestination(label: String) =
+        hasClickAction() and (hasText(label) or hasContentDescription(label))
 
     private fun openBackupControls() {
         app.onNodeWithContentDescription("Export and backup").performClick()
