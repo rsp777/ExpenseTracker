@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,6 +60,7 @@ internal fun ExpenseScreen(
     val budgetState by budgetViewModel.state.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.HOME) }
     val dashboardScroll = rememberLazyListState()
+    val analyticsCharts = rememberSaveableStateHolder()
     BackHandler(enabled = selectedTab != ExpenseTab.HOME) { selectedTab = ExpenseTab.HOME }
     val focusManager = LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -175,14 +177,16 @@ internal fun ExpenseScreen(
                     modifier = contentModifier
                 )
             } else {
-                AnalyticsScreen(
-                    state = analytics,
-                    currency = uiState.currency,
-                    onRangeSelected = analyticsViewModel::onRangeSelected,
-                    onCustomDatesSelected = analyticsViewModel::onCustomDatesSelected,
-                    onViewTransactions = analyticsViewModel::openTransactions,
-                    modifier = contentModifier
-                )
+                analyticsCharts.SaveableStateProvider("analytics_charts") {
+                    AnalyticsScreen(
+                        state = analytics,
+                        currency = uiState.currency,
+                        onRangeSelected = analyticsViewModel::onRangeSelected,
+                        onCustomDatesSelected = analyticsViewModel::onCustomDatesSelected,
+                        onViewTransactions = analyticsViewModel::openTransactions,
+                        modifier = contentModifier
+                    )
+                }
             }
         } else if (selectedTab == ExpenseTab.RECURRING) {
             RecurringExpensesScreen(
