@@ -1,5 +1,6 @@
 package com.tracker.expensetracker.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -52,6 +54,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -131,18 +136,24 @@ class AnalyticsAccessibilityDeviceTest {
             Expense(id = 1, title = "Dinner", amount = 40.0, category = ExpenseCategory.FOOD, date = leapDay)
         )
         val selected = mutableStateOf(AnalyticsUiState(dates = dates, spending = calculateSpendingAnalytics(expenses, dates)))
+        val locale = Locale.FRANCE
+        val expectedDate = leapDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
         compose.setContent {
-            MaterialTheme {
-                AnalyticsScreen(
-                    state = selected.value,
-                    currency = AppCurrency.INR,
-                    onRangeSelected = {},
-                    onCustomDatesSelected = { selected.value = selected.value.copy(range = null, dates = it) },
-                    onViewTransactions = {},
-                    modifier = Modifier.fillMaxSize().testTag("analytics")
-                )
+            val localized = Configuration(LocalConfiguration.current).apply { setLocale(locale) }
+            CompositionLocalProvider(LocalConfiguration provides localized) {
+                MaterialTheme {
+                    AnalyticsScreen(
+                        state = selected.value,
+                        currency = AppCurrency.INR,
+                        onRangeSelected = {},
+                        onCustomDatesSelected = { selected.value = selected.value.copy(range = null, dates = it) },
+                        onViewTransactions = {},
+                        modifier = Modifier.fillMaxSize().testTag("analytics")
+                    )
+                }
             }
         }
+        compose.onNodeWithText("Date range: $expectedDate").assertIsDisplayed()
         compose.onNodeWithText("Custom dates").performClick()
         compose.onNodeWithText("Apply dates").assertIsEnabled().performClick()
         compose.runOnIdle {
