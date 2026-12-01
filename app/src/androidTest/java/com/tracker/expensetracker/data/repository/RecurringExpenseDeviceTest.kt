@@ -97,12 +97,29 @@ class RecurringExpenseDeviceTest {
                 opening.budgetDao().upsert(BudgetEntity("QA_TEST", 100.0))
                 val legacySchema = opening.openHelper.writableDatabase
                 legacySchema.execSQL("DROP TABLE recurring_expenses")
+                legacySchema.execSQL("ALTER TABLE expenses RENAME TO current_expenses")
+                legacySchema.execSQL(
+                    """
+                    CREATE TABLE expenses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        amount REAL NOT NULL,
+                        category TEXT NOT NULL,
+                        date INTEGER NOT NULL,
+                        notes TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                legacySchema.execSQL(
+                    "INSERT INTO expenses SELECT id, title, amount, category, date, notes FROM current_expenses"
+                )
+                legacySchema.execSQL("DROP TABLE current_expenses")
                 legacySchema.version = 4
             } finally {
                 opening.close()
             }
             val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_4_5)
+                .addMigrations(ExpenseDatabase.MIGRATION_4_5, ExpenseDatabase.MIGRATION_5_6)
                 .build()
             try {
                 assertEquals(listOf(expense.copy(id = 1)), migrated.expenseDao().getAllExpenses().first())

@@ -17,10 +17,11 @@ import com.tracker.expensetracker.data.local.entity.CategoryEntity
 import com.tracker.expensetracker.data.local.entity.ExpenseEntity
 import com.tracker.expensetracker.data.local.entity.RecurringExpenseEntity
 import com.tracker.expensetracker.domain.model.ExpenseCategory
+import java.util.Locale
 
 @Database(
     entities = [ExpenseEntity::class, CategoryEntity::class, BudgetEntity::class, RecurringExpenseEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -96,6 +97,24 @@ abstract class ExpenseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN analyticsCategoryId TEXT NOT NULL DEFAULT ''")
+                val converters = Converters()
+                db.compileStatement("UPDATE expenses SET analyticsCategoryId = ? WHERE id = ?").use { update ->
+                    db.query("SELECT id, category FROM expenses").use { rows ->
+                        while (rows.moveToNext()) {
+                            val category = checkNotNull(converters.toCategory(rows.getString(1)))
+                            update.bindString(1, category.id.uppercase(Locale.ROOT))
+                            update.bindLong(2, rows.getLong(0))
+                            update.executeUpdateDelete()
+                        }
+                    }
+                }
+                db.execSQL("CREATE INDEX index_expenses_date_analyticsCategoryId ON expenses(date, analyticsCategoryId)")
+            }
+        }
+
         fun getInstance(context: Context): ExpenseDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -103,7 +122,7 @@ abstract class ExpenseDatabase : RoomDatabase() {
                     ExpenseDatabase::class.java,
                     "expense_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

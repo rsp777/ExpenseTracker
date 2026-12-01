@@ -13,7 +13,6 @@ import com.tracker.expensetracker.domain.model.AnalyticsRange
 import com.tracker.expensetracker.domain.model.Expense
 import com.tracker.expensetracker.domain.model.ExpenseCategory
 import com.tracker.expensetracker.domain.model.SpendingAnalytics
-import com.tracker.expensetracker.domain.model.calculateSpendingAnalytics
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,8 +59,8 @@ class AnalyticsViewModel(
         .distinctUntilChanged()
         .flatMapLatest { range ->
             val dates = requireNotNull(range.dates)
-            expenses.getExpensesByDateRange(dates.start, dates.end)
-                .map { entries -> range.copy(spending = calculateSpendingAnalytics(entries, dates)) }
+            expenses.observeSpendingAnalytics(dates)
+                .map { spending -> range.copy(spending = spending) }
                 .onStart { emit(range) }
         }
         .flowOn(Dispatchers.Default)

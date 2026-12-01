@@ -1,12 +1,15 @@
 package com.tracker.expensetracker.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.tracker.expensetracker.domain.model.Expense
 import com.tracker.expensetracker.domain.model.ExpenseCategory
 import java.time.LocalDate
+import java.util.Locale
 
-@Entity(tableName = "expenses")
+@Entity(tableName = "expenses", indices = [Index(value = ["date", "analyticsCategoryId"])])
 data class ExpenseEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -14,7 +17,9 @@ data class ExpenseEntity(
     val amount: Double,
     val category: ExpenseCategory,
     val date: LocalDate,
-    val notes: String = ""
+    val notes: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val analyticsCategoryId: String = category.id.uppercase(Locale.ROOT)
 ) {
     fun toDomainModel(): Expense = Expense(
         id = id,
