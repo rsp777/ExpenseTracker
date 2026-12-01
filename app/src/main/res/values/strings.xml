@@ -11,6 +11,17 @@
     <string name="analytics_month_transactions">View month transactions</string>
     <string name="analytics_category_transactions">View category transactions</string>
     <string name="analytics_day_transactions">View day transactions</string>
+    <string name="analytics_active_range">Date range: %1$s</string>
+    <string name="analytics_daily_average">%1$s per day</string>
+    <string name="analytics_selected_month">Selected month: %1$s · %2$s</string>
+    <string name="analytics_selected_category">Selected category: %1$s · %2$s</string>
+    <string name="analytics_selected_day">Selected day: %1$s · %2$s</string>
+    <string name="analytics_all_categories">All categories</string>
+    <string name="analytics_peak_day">Peak day: %1$s</string>
+    <string name="analytics_category_chart_description">Spending by category chart. Use the category list below to select an amount.</string>
+    <string name="analytics_daily_chart_description">Daily spending chart. Use Previous day and Next day to explore the trend.</string>
+    <string name="analytics_previous_day">Previous day</string>
+    <string name="analytics_next_day">Next day</string>
     <string name="backup_title">Export and backup</string>
     <string name="backup_csv_description">CSV files contain readable transaction data.</string>
     <string name="backup_save_csv">Save transactions as CSV</string>

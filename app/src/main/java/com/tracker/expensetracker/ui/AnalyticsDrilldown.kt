@@ -129,7 +129,7 @@ internal fun analyticsDateLabel(dates: AnalyticsDates): String {
 }
 
 @Composable
-private fun analyticsDateFormatter(): DateTimeFormatter =
+internal fun analyticsDateFormatter(): DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0])
 
 private fun utcDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC).toLocalDate()

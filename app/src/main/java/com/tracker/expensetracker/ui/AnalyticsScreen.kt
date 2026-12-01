@@ -3,23 +3,24 @@ package com.tracker.expensetracker.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,15 +39,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,6 +73,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnalyticsScreen(
     state: AnalyticsUiState,
@@ -92,8 +102,8 @@ fun AnalyticsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            FlowRow(
+                Modifier.fillMaxWidth().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 AnalyticsRange.entries.forEach { range ->
@@ -110,7 +120,12 @@ fun AnalyticsScreen(
                     label = { Text(stringResource(R.string.analytics_custom_dates)) }
                 )
             }
-            if (dates != null) Text(analyticsDateLabel(dates), style = MaterialTheme.typography.bodySmall)
+            if (dates != null) {
+                Text(
+                    stringResource(R.string.analytics_active_range, analyticsDateLabel(dates)),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
         if (spending == null || dates == null) {
             item { Text("Loading spending…") }
@@ -120,7 +135,7 @@ fun AnalyticsScreen(
             item {
                 AnalyticsCard("Total spending") {
                     Text(currency.format(spending.total), style = MaterialTheme.typography.headlineMedium)
-                    Text("${currency.format(spending.dailyAverage)} per day")
+                    Text(stringResource(R.string.analytics_daily_average, currency.format(spending.dailyAverage)))
                 }
             }
             item {
@@ -156,7 +171,7 @@ fun AnalyticsScreen(
 private fun AnalyticsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             content()
         }
     }
@@ -173,20 +188,27 @@ private fun MonthlyBars(
     }
     val max = points.maxOf { it.amount }
     val active = MaterialTheme.colorScheme.primary
-    val inactive = MaterialTheme.colorScheme.primaryContainer
+    val inactive = MaterialTheme.colorScheme.onSurfaceVariant
     val track = MaterialTheme.colorScheme.surfaceVariant
+    val locale = LocalConfiguration.current.locales[0]
+    val shortMonth = DateTimeFormatter.ofPattern("LLL", locale)
+    val monthPattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMM")
+    val fullMonth = DateTimeFormatter.ofPattern(monthPattern, locale)
     LazyRow(
-        Modifier.fillMaxWidth().selectableGroup(),
+        Modifier.fillMaxWidth().selectableGroup().focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         itemsIndexed(points, key = { _, point -> point.period.toString() }) { index, point ->
             val selected = index == selectedIndex
+            val description = stringResource(
+                R.string.analytics_detail,
+                point.period.atDay(1).format(fullMonth),
+                currency.format(point.amount)
+            )
             Column(
                 Modifier.width(56.dp)
                     .selectable(selected, role = Role.RadioButton, onClick = { selectedIndex = index })
-                    .semantics {
-                        contentDescription = "${point.period.format(MONTH_DETAIL)}, ${currency.format(point.amount)}"
-                    }
+                    .semantics { contentDescription = description }
                     .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -200,12 +222,17 @@ private fun MonthlyBars(
                             .background(if (selected) active else inactive, RoundedCornerShape(6.dp))
                     )
                 }
-                Text(point.period.format(MONTH_LABEL), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    point.period.format(shortMonth),
+                    Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.labelMedium
+                )
+                RadioButton(selected = selected, onClick = null, modifier = Modifier.size(20.dp))
             }
         }
     }
     val detail = points[selectedIndex.coerceIn(points.indices)]
-    Text("${detail.period.format(MONTH_DETAIL)} · ${currency.format(detail.amount)}")
+    ChartSelection(R.string.analytics_selected_month, detail.period.atDay(1).format(fullMonth), currency.format(detail.amount))
     Text("Totals include days within the selected range.", style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = { onViewMonth(detail.period) }) {
         Text(stringResource(R.string.analytics_month_transactions))
@@ -227,10 +254,14 @@ private fun CategoryBreakdown(
         selectedId = if (selectedId == id) null else id
     }
 
+    val chartDescription = stringResource(R.string.analytics_category_chart_description)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Canvas(
             Modifier.size(176.dp)
-                .semantics { contentDescription = "Category spending chart. Select a category below for details." }
+                .semantics {
+                    role = Role.Image
+                    contentDescription = chartDescription
+                }
                 .pointerInput(categories, circleWeights, selectedId) {
                     detectTapGestures { point ->
                         val x = point.x - size.width / 2f
@@ -272,12 +303,15 @@ private fun CategoryBreakdown(
         Text(
             currency.format(selected?.amount ?: total),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.width(104.dp),
+            modifier = Modifier.width(104.dp).clearAndSetSemantics {},
             textAlign = TextAlign.Center
         )
     }
 
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val selectedLabel = selected?.category?.displayName ?: stringResource(R.string.analytics_all_categories)
+    ChartSelection(R.string.analytics_selected_category, selectedLabel, currency.format(selected?.amount ?: total))
+
+    Column(Modifier.selectableGroup().focusGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         categories.forEachIndexed { index, spending ->
             val color = Color(spending.category.colorHex)
             Row(
@@ -287,13 +321,17 @@ private fun CategoryBreakdown(
                         role = Role.RadioButton,
                         onClick = { onArcSelected(index) }
                     )
-                    .padding(vertical = 10.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(12.dp).background(color, CircleShape))
-                Text(spending.category.displayName, modifier = Modifier.weight(1f))
-                Text(currency.format(spending.amount))
+                Column(Modifier.weight(1f)) {
+                    Text(spending.category.displayName)
+                    Text(currency.format(spending.amount), style = MaterialTheme.typography.bodyMedium)
+                }
+                RadioButton(selected = spending.category.id == selectedId, onClick = null, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -304,6 +342,7 @@ private fun CategoryBreakdown(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DailyTrend(
     points: List<SpendingPoint<LocalDate>>,
@@ -319,13 +358,18 @@ private fun DailyTrend(
     val guides = MaterialTheme.colorScheme.outlineVariant
     val fractions = points.map { chartFraction(it.amount, max) }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Peak day", style = MaterialTheme.typography.bodySmall)
-        Text(currency.format(max), style = MaterialTheme.typography.bodySmall)
-    }
+    val locale = LocalConfiguration.current.locales[0]
+    val shortPattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+    val shortDay = DateTimeFormatter.ofPattern(shortPattern, locale)
+    val detailDate = analyticsDateFormatter()
+    val chartDescription = stringResource(R.string.analytics_daily_chart_description)
+    Text(stringResource(R.string.analytics_peak_day, currency.format(max)), style = MaterialTheme.typography.bodyMedium)
     Canvas(
         Modifier.fillMaxWidth().height(104.dp)
-            .semantics { contentDescription = "Daily spending trend. Select a day below for details." }
+            .semantics {
+                role = Role.Image
+                contentDescription = chartDescription
+            }
             .pointerInput(points) {
                 detectTapGestures { position ->
                     val inset = 5.dp.toPx()
@@ -354,14 +398,20 @@ private fun DailyTrend(
         drawCircle(line, radius = 4.dp.toPx(), center = position(selected))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(points.first().period.format(DAY_LABEL), style = MaterialTheme.typography.labelSmall)
-        Text(points.last().period.format(DAY_LABEL), style = MaterialTheme.typography.labelSmall)
+        Text(points.first().period.format(shortDay), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall)
+        if (points.size > 1) {
+            Text(points.last().period.format(shortDay), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall)
+        }
     }
     val point = points[selected]
-    Text("${point.period.format(DAY_DETAIL)} · ${currency.format(point.amount)}")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(enabled = selected > 0, onClick = { selectedIndex = selected - 1 }) { Text("Previous day") }
-        TextButton(enabled = selected < points.lastIndex, onClick = { selectedIndex = selected + 1 }) { Text("Next day") }
+    ChartSelection(R.string.analytics_selected_day, point.period.format(detailDate), currency.format(point.amount))
+    FlowRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(enabled = selected > 0, onClick = { selectedIndex = selected - 1 }) {
+            Text(stringResource(R.string.analytics_previous_day))
+        }
+        TextButton(enabled = selected < points.lastIndex, onClick = { selectedIndex = selected + 1 }) {
+            Text(stringResource(R.string.analytics_next_day))
+        }
     }
     TextButton(onClick = { onViewDay(point.period) }) {
         Text(stringResource(R.string.analytics_day_transactions))
@@ -371,7 +421,11 @@ private fun DailyTrend(
 private fun chartFraction(value: BigDecimal, max: BigDecimal): Float =
     if (max.signum() == 0) 0f else value.divide(max, MathContext.DECIMAL64).toFloat().coerceIn(0f, 1f)
 
-private val MONTH_LABEL = DateTimeFormatter.ofPattern("MMM")
-private val MONTH_DETAIL = DateTimeFormatter.ofPattern("MMM yyyy")
-private val DAY_LABEL = DateTimeFormatter.ofPattern("MMM d")
-private val DAY_DETAIL = DateTimeFormatter.ofPattern("MMM d, yyyy")
+@Composable
+private fun ChartSelection(label: Int, period: String, amount: String) {
+    Text(
+        stringResource(label, period, amount),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium
+    )
+}
