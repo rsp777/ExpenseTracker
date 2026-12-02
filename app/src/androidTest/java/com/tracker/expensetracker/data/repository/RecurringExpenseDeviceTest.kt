@@ -8,6 +8,7 @@ import com.tracker.expensetracker.data.local.ExpenseDatabase
 import com.tracker.expensetracker.data.local.entity.BudgetEntity
 import com.tracker.expensetracker.data.local.entity.CategoryEntity
 import com.tracker.expensetracker.data.local.entity.ExpenseEntity
+import com.tracker.expensetracker.data.local.entity.RecurringExpenseEntity
 import com.tracker.expensetracker.domain.model.ExpenseCategory
 import com.tracker.expensetracker.domain.model.RecurrenceCadence
 import com.tracker.expensetracker.domain.model.RecurringExpenseDetails
@@ -18,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +87,66 @@ class RecurringExpenseDeviceTest {
     }
 
     @Test
+    fun catchUpStopsAtTheInclusiveEndAndAnExtensionSkipsTheInactiveGap() = runBlocking {
+        withDatabase { db, repository ->
+            val daily = template.copy(cadence = RecurrenceCadence.DAILY, endDate = firstDate.plusDays(2))
+            assertFalse(repository.save(null, daily.copy(endDate = firstDate.minusDays(1)), firstDate))
+            assertTrue(repository.observeSchedules().first().isEmpty())
+            assertTrue(repository.save(null, daily, firstDate))
+
+            val checkDate = firstDate.plusWeeks(1)
+            assertEquals(3, repository.postDueExpenses(checkDate))
+            assertEquals(0, repository.postDueExpenses(checkDate))
+            val completed = repository.observeSchedules().first().single()
+            assertTrue(completed.isComplete)
+
+            assertTrue(repository.save(completed.id, daily.copy(endDate = null), checkDate))
+            assertEquals(checkDate, repository.observeSchedules().first().single().nextDate)
+            assertEquals(1, repository.postDueExpenses(checkDate))
+            assertEquals(
+                listOf(checkDate, firstDate.plusDays(2), firstDate.plusDays(1), firstDate),
+                db.expenseDao().getAllExpenses().first().map { it.date },
+            )
+        }
+    }
+
+    @Test
+    fun extendingAnExpiredScheduleBeforeCatchUpResumesFromToday() = runBlocking {
+        withDatabase { db, repository ->
+            val daily = template.copy(cadence = RecurrenceCadence.DAILY, endDate = firstDate.plusDays(1))
+            assertTrue(repository.save(null, daily, firstDate))
+            assertEquals(1, repository.postDueExpenses(firstDate))
+            val existing = repository.observeSchedules().first().single()
+            val today = firstDate.plusWeeks(1)
+
+            assertTrue(repository.save(existing.id, daily.copy(endDate = today), today))
+            assertEquals(1, repository.postDueExpenses(today))
+            assertEquals(listOf(today, firstDate), db.expenseDao().getAllExpenses().first().map { it.date })
+        }
+    }
+
+    @Test
+    fun shorteningOrPausingAcrossTheEndDatePreventsFuturePosting() = runBlocking {
+        withDatabase { db, repository ->
+            val daily = template.copy(cadence = RecurrenceCadence.DAILY, endDate = firstDate.plusWeeks(1))
+            assertTrue(repository.save(null, daily, firstDate))
+            assertEquals(1, repository.postDueExpenses(firstDate))
+            val id = repository.observeSchedules().first().single().id
+            val tomorrow = firstDate.plusDays(1)
+
+            assertFalse(repository.save(id, daily.copy(endDate = firstDate.minusDays(1)), tomorrow))
+            assertEquals(daily.endDate, repository.observeSchedules().first().single().details.endDate)
+            assertTrue(repository.save(id, daily.copy(endDate = tomorrow), tomorrow))
+            assertTrue(repository.setPaused(id, true, tomorrow))
+            assertEquals(0, repository.postDueExpenses(tomorrow))
+            assertTrue(repository.setPaused(id, false, tomorrow.plusDays(1)))
+            assertEquals(0, repository.postDueExpenses(tomorrow.plusDays(1)))
+            assertTrue(repository.observeSchedules().first().single().isComplete)
+            assertEquals(listOf(firstDate), db.expenseDao().getAllExpenses().first().map { it.date })
+        }
+    }
+
+    @Test
     fun version4UpgradePreservesExistingTransactionsCategoriesAndBudgets() = runBlocking {
         val name = "recurring-migration-${UUID.randomUUID()}"
         val opening = Room.databaseBuilder(context, ExpenseDatabase::class.java, name).build()
@@ -119,7 +181,11 @@ class RecurringExpenseDeviceTest {
                 opening.close()
             }
             val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_4_5, ExpenseDatabase.MIGRATION_5_6)
+                .addMigrations(
+                    ExpenseDatabase.MIGRATION_4_5,
+                    ExpenseDatabase.MIGRATION_5_6,
+                    ExpenseDatabase.MIGRATION_6_7,
+                )
                 .build()
             try {
                 assertEquals(listOf(expense.copy(id = 1)), migrated.expenseDao().getAllExpenses().first())
@@ -128,6 +194,58 @@ class RecurringExpenseDeviceTest {
                 val repository = RecurringExpenseRepositoryImpl(migrated)
                 assertTrue(repository.observeSchedules().first().isEmpty())
                 assertTrue(repository.save(null, template, firstDate))
+            } finally {
+                migrated.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
+    @Test
+    fun version6UpgradePreservesScheduleWithNoEndDate() = runBlocking {
+        val name = "recurring-end-date-migration-${UUID.randomUUID()}"
+        val existing = RecurringExpenseEntity(
+            id = 22,
+            title = template.title,
+            amount = template.amount,
+            category = template.category,
+            startDate = firstDate,
+            notes = template.notes,
+            cadence = template.cadence.name,
+            nextDate = LocalDate.of(2026, 2, 28),
+            lastPostedDate = firstDate,
+            paused = true,
+        )
+        try {
+            val opening = Room.databaseBuilder(context, ExpenseDatabase::class.java, name).build()
+            try {
+                opening.recurringExpenseDao().insert(existing)
+                val legacy = opening.openHelper.writableDatabase
+                legacy.execSQL("ALTER TABLE recurring_expenses RENAME TO current_recurring")
+                legacy.execSQL("DROP INDEX index_recurring_expenses_paused_nextDate")
+                ExpenseDatabase.MIGRATION_4_5.migrate(legacy)
+                legacy.execSQL(
+                    """
+                    INSERT INTO recurring_expenses
+                    SELECT id, title, amount, category, startDate, notes, cadence, nextDate, lastPostedDate, paused
+                    FROM current_recurring
+                    """.trimIndent()
+                )
+                legacy.execSQL("DROP TABLE current_recurring")
+                legacy.version = 6
+            } finally {
+                opening.close()
+            }
+            val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
+                .addMigrations(ExpenseDatabase.MIGRATION_6_7)
+                .build()
+            try {
+                assertEquals(existing, migrated.recurringExpenseDao().find(existing.id))
+                val repository = RecurringExpenseRepositoryImpl(migrated)
+                assertTrue(repository.setPaused(existing.id, false, existing.nextDate))
+                assertEquals(1, repository.postDueExpenses(existing.nextDate))
             } finally {
                 migrated.close()
             }

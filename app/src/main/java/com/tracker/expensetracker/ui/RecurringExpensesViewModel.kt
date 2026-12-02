@@ -12,6 +12,8 @@ import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.ExpenseCategory
 import com.tracker.expensetracker.domain.model.RecurringExpense
 import com.tracker.expensetracker.domain.model.RecurringExpenseDetails
+import com.tracker.expensetracker.domain.model.UpcomingRecurringExpense
+import com.tracker.expensetracker.domain.model.upcomingRecurringExpenses
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.RecurringExpenseRepository
 import com.tracker.expensetracker.domain.repository.UserPreferencesRepository
@@ -37,6 +39,7 @@ internal data class RecurringExpensesUiState(
     val categories: List<ExpenseCategory> = ExpenseCategory.DEFAULT_CATEGORIES,
     val currency: AppCurrency = AppCurrency.USD,
     val interaction: RecurringExpenseInteraction = RecurringExpenseInteraction(),
+    val upcoming: List<UpcomingRecurringExpense> = emptyList(),
 )
 
 internal class RecurringExpensesViewModel(
@@ -46,15 +49,24 @@ internal class RecurringExpensesViewModel(
     private val requestCheck: () -> Unit,
 ) : ViewModel() {
     private val interaction = MutableStateFlow(RecurringExpenseInteraction())
+    private val today = MutableStateFlow(LocalDate.now())
+
+    private val schedules = combine(repository.observeSchedules(), today) { entries, date ->
+        RecurringExpensesUiState(schedules = entries, upcoming = upcomingRecurringExpenses(entries, date))
+    }
 
     val state = combine(
-        repository.observeSchedules(),
+        schedules,
         expenses.getAllCategories(),
         preferences.selectedCurrency,
         interaction,
-    ) { schedules, categories, currency, controls ->
-        RecurringExpensesUiState(schedules, categories, currency, controls)
+    ) { entries, categories, currency, controls ->
+        entries.copy(categories = categories, currency = currency, interaction = controls)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecurringExpensesUiState())
+
+    fun refreshDate() {
+        today.value = LocalDate.now()
+    }
 
     fun openEditor(schedule: RecurringExpense? = null) {
         interaction.update {
@@ -67,7 +79,13 @@ internal class RecurringExpensesViewModel(
     }
 
     fun save(details: RecurringExpenseDetails) {
-        val editor = interaction.value.editor ?: return
+        val controls = interaction.value
+        val editor = controls.editor ?: return
+        if (controls.busy) return
+        if (!details.isEndDateValid) {
+            interaction.update { it.copy(message = R.string.recurring_end_date_invalid) }
+            return
+        }
         updateSchedule(closeEditor = true, runCheck = true) {
             repository.save(editor.previous?.id, details, LocalDate.now())
         }

@@ -17,10 +17,14 @@ class RecurringExpenseRepositoryImpl(private val database: ExpenseDatabase) : Re
     override suspend fun save(id: Long?, details: RecurringExpenseDetails, today: LocalDate): Boolean =
         database.withTransaction {
             require(details.title.isNotBlank() && details.amount.isFinite() && details.amount > 0)
+            if (!details.isEndDateValid) return@withTransaction false
             val previous = if (id != null) schedules.find(id) ?: return@withTransaction false else null
             val hasSameDates = previous != null && previous.startDate == details.startDate &&
                 previous.cadence == details.cadence.name
-            val next = if (previous != null && hasSameDates) {
+            val changesExpiredEndDate = previous?.endDate?.let { endDate ->
+                details.endDate != endDate && (today > endDate || previous.nextDate > endDate)
+            } == true
+            val next = if (previous != null && hasSameDates && !changesExpiredEndDate) {
                 previous.nextDate
             } else {
                 details.cadence.firstOnOrAfter(details.startDate, afterLatestPost(today, previous?.lastPostedDate))
@@ -36,6 +40,7 @@ class RecurringExpenseRepositoryImpl(private val database: ExpenseDatabase) : Re
                 nextDate = next,
                 lastPostedDate = previous?.lastPostedDate,
                 paused = previous?.paused ?: false,
+                endDate = details.endDate,
             )
             if (previous == null) schedules.insert(row) else schedules.update(row)
             true

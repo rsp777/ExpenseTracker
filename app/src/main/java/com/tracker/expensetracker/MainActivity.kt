@@ -131,6 +131,7 @@ class MainActivity : FragmentActivity() {
         viewModel.refreshDate()
         budgetViewModel.refreshMonth()
         analyticsViewModel.refreshDate()
+        recurringViewModel.refreshDate()
         BudgetAlertWorker.schedule(applicationContext)
     }
 }
