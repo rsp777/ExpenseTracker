@@ -1,12 +1,12 @@
 # Expense Tracker
 
 [![Latest release](https://img.shields.io/github/v/release/rsp777/ExpenseTracker)](https://github.com/rsp777/ExpenseTracker/releases/latest)
-[![Development version](https://img.shields.io/badge/Dev-v1.2.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
+[![Development version](https://img.shields.io/badge/Dev-v1.3.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-green.svg)](README.md)
 
 Expense Tracker is an offline-first Android app for recording expenses and reviewing spending. It uses Jetpack Compose, Material 3, and Room.
 
-The v1.2.0 release uses Android version code `5`. Builds from `dev` use `1.2.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
+The v1.3.0 release uses Android version code `6`. Builds from `dev` use `1.3.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
 
 ## Architecture & Technology Stack
 - UI Framework: Modern Jetpack Compose with Material 3.
@@ -23,7 +23,7 @@ The v1.2.0 release uses Android version code `5`. Builds from `dev` use `1.2.0-d
 - Open **Analytics** to compare monthly spending, see category totals, and explore the daily trend across five date ranges. [Issue #2](https://github.com/rsp777/ExpenseTracker/issues/2)
 - Use **Export and backup** to save or share a transaction CSV and create or restore an encrypted offline backup. [Issue #1](https://github.com/rsp777/ExpenseTracker/issues/1)
 - Open **Settings** to change the currency or appearance and manage **App lock**. App lock uses Android biometric or screen-lock authentication and supports a configurable relock timeout. [Issue #5](https://github.com/rsp777/ExpenseTracker/issues/5) · [Issue #62](https://github.com/rsp777/ExpenseTracker/issues/62)
-- Open **Recurring** to schedule daily, weekly, monthly, or yearly expenses. Edit, pause, resume, or cancel a schedule, and enable notifications for automatic entries. [Issue #4](https://github.com/rsp777/ExpenseTracker/issues/4)
+- Open **Recurring** to schedule daily, weekly, monthly, or yearly expenses. Set an optional inclusive end date and preview the next five eligible entries. Missed occurrences retain their due dates, and a restarted check skips any occurrence already posted. [Recurring expenses](https://github.com/rsp777/ExpenseTracker/issues/4) · [End dates and previews](https://github.com/rsp777/ExpenseTracker/issues/26) · [Restart recovery](https://github.com/rsp777/ExpenseTracker/issues/27)
 - **Custom Modernized Theme Engine**: Comprehensive appearance customization featuring:
   - 6 Material 3 color palettes: **Material Dynamic** (Android 12+ wallpaper sync), **Emerald Mint**, **Sapphire Blue**, **Amethyst Violet**, **Sunset Copper**, and **Midnight Obsidian**.
   - 3 Appearance Modes: **Auto (System)**, **Light Mode**, and **Dark Mode** with full tonal surface elevation and contrast.
@@ -61,6 +61,7 @@ Gradle writes the APK under `app/build/outputs/apk/release/` and the bundle unde
 
 | Version | Highlights | Android build |
 | --- | --- | --- |
+| `1.3.0` | Recurring expense end dates and upcoming previews, catch-up after reboot and clock changes, and duplicate prevention using the original occurrence date. Room migrates existing schedules to schema 8. [End dates](https://github.com/rsp777/ExpenseTracker/issues/26) · [Restart recovery](https://github.com/rsp777/ExpenseTracker/issues/27) | Version code 6, target SDK 37 |
 | `1.2.0` | Configurable budget alerts with 80% and 100% defaults, independent monthly alert history for overall and category budgets, and a fix for encrypted backups that contain an overall monthly budget. [Budget alerts](https://github.com/rsp777/ExpenseTracker/issues/25) · [Backup restore fix](https://github.com/rsp777/ExpenseTracker/issues/70) | Version code 5, target SDK 37 |
 | `1.1.1` | Responsive Settings, Analytics drill-down and accessibility improvements, date filters that refresh at local midnight, decimal-comma amount entry, and traceable detached development builds. | Version code 4, target SDK 37 |
 | `1.1.0` | Spending Analytics, CSV export and encrypted offline backup, biometric app lock, and automatic recurring expenses. Room upgrades existing databases to schema 5. | Version code 3, target SDK 37 |
