@@ -92,12 +92,11 @@ class RecurringExpenseWorker(context: Context, params: WorkerParameters) : Corou
 
         fun afterScheduleChange(context: Context) = enqueueCheck(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
 
-        private fun enqueueCheck(context: Context, policy: ExistingWorkPolicy) {
+        private fun enqueueCheck(context: Context, policy: ExistingWorkPolicy) =
             WorkManager.getInstance(context).enqueueUniqueWork(
                 "recurring_expenses_check",
                 policy,
                 OneTimeWorkRequestBuilder<RecurringExpenseWorker>().build(),
             )
-        }
     }
 }

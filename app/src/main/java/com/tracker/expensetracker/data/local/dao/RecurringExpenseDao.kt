@@ -2,9 +2,11 @@ package com.tracker.expensetracker.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.tracker.expensetracker.data.local.entity.RecurringExpenseEntity
+import com.tracker.expensetracker.data.local.entity.RecurringOccurrenceEntity
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -29,6 +31,9 @@ interface RecurringExpenseDao {
 
     @Insert
     suspend fun insert(schedule: RecurringExpenseEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun claimOccurrence(occurrence: RecurringOccurrenceEntity): Long
 
     @Update
     suspend fun update(schedule: RecurringExpenseEntity)

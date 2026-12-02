@@ -3,6 +3,7 @@ package com.tracker.expensetracker.data.repository
 import androidx.room.withTransaction
 import com.tracker.expensetracker.data.local.ExpenseDatabase
 import com.tracker.expensetracker.data.local.entity.RecurringExpenseEntity
+import com.tracker.expensetracker.data.local.entity.RecurringOccurrenceEntity
 import com.tracker.expensetracker.domain.model.RecurrenceCadence
 import com.tracker.expensetracker.domain.model.RecurringExpenseDetails
 import com.tracker.expensetracker.domain.repository.RecurringExpenseRepository
@@ -62,23 +63,34 @@ class RecurringExpenseRepositoryImpl(private val database: ExpenseDatabase) : Re
     override suspend fun postDueExpenses(today: LocalDate): Int {
         var total = 0
         do {
-            val posted = database.withTransaction {
-                var count = 0
-                while (count < POST_BATCH_SIZE) {
+            val batch = database.withTransaction {
+                var checked = 0
+                var posted = 0
+                while (checked < POST_BATCH_SIZE) {
                     val due = schedules.findDue(today) ?: break
+                    val lastPosted = due.lastPostedDate
+                    val processedThrough = maxOf(due.nextDate, lastPosted ?: due.nextDate)
+                    // Older installs only recorded the latest posted date. Keep that boundary on upgrade.
+                    if (lastPosted == null || due.nextDate > lastPosted) {
+                        val occurrence = RecurringOccurrenceEntity(due.id, due.nextDate)
+                        if (schedules.claimOccurrence(occurrence) != -1L) {
+                            database.expenseDao().insertExpense(due.toExpense())
+                            posted++
+                        }
+                    }
                     val following = RecurrenceCadence.valueOf(due.cadence)
-                        .firstOnOrAfter(due.startDate, due.nextDate.plusDays(1))
-                    // Advancing the schedule and inserting its transaction commit together.
-                    database.expenseDao().insertExpense(due.toExpense())
-                    schedules.update(due.copy(nextDate = following, lastPostedDate = due.nextDate))
-                    count++
+                        .firstOnOrAfter(due.startDate, processedThrough.plusDays(1))
+                    schedules.update(due.copy(nextDate = following, lastPostedDate = processedThrough))
+                    checked++
                 }
-                count
+                PostingBatch(checked, posted)
             }
-            total += posted
-        } while (posted == POST_BATCH_SIZE)
+            total += batch.posted
+        } while (batch.checked == POST_BATCH_SIZE)
         return total
     }
+
+    private data class PostingBatch(val checked: Int, val posted: Int)
 
     private fun afterLatestPost(today: LocalDate, lastPostedDate: LocalDate?): LocalDate =
         if (lastPostedDate != null && !lastPostedDate.isBefore(today)) lastPostedDate.plusDays(1) else today
