@@ -1,12 +1,12 @@
 # Expense Tracker
 
 [![Latest release](https://img.shields.io/github/v/release/rsp777/ExpenseTracker)](https://github.com/rsp777/ExpenseTracker/releases/latest)
-[![Development version](https://img.shields.io/badge/Dev-v1.1.1-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
+[![Development version](https://img.shields.io/badge/Dev-v1.2.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-green.svg)](README.md)
 
 Expense Tracker is an offline-first Android app for recording expenses and reviewing spending. It uses Jetpack Compose, Material 3, and Room.
 
-Builds from `dev` use `1.1.1-dev.<commit>` and Android version code `4`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published builds are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
+The v1.2.0 release uses Android version code `5`. Builds from `dev` use `1.2.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
 
 ## Architecture & Technology Stack
 - UI Framework: Modern Jetpack Compose with Material 3.
@@ -19,7 +19,7 @@ Builds from `dev` use `1.1.1-dev.<commit>` and Android version code `4`. Open **
 
 ## Features
 - The dashboard shows total spending, the transaction count, the top spending category, and progress toward the overall budget when one is set.
-- Open **Budgets** to set an overall monthly limit or limits by category. The app warns at 80%, shows when a limit is reached or exceeded, and can post a local alert for overspending when notifications are enabled. [Issue #3](https://github.com/rsp777/ExpenseTracker/issues/3)
+- Open **Budgets** to set an overall monthly limit or limits by category. Use **Alert thresholds** to customize near-limit and limit notifications. The defaults are 80% and 100%, and each budget can alert at each stage once per calendar month when notifications are enabled. [Issue #3](https://github.com/rsp777/ExpenseTracker/issues/3) · [Issue #25](https://github.com/rsp777/ExpenseTracker/issues/25)
 - Open **Analytics** to compare monthly spending, see category totals, and explore the daily trend across five date ranges. [Issue #2](https://github.com/rsp777/ExpenseTracker/issues/2)
 - Use **Export and backup** to save or share a transaction CSV and create or restore an encrypted offline backup. [Issue #1](https://github.com/rsp777/ExpenseTracker/issues/1)
 - Open **Settings** to change the currency or appearance and manage **App lock**. App lock uses Android biometric or screen-lock authentication and supports a configurable relock timeout. [Issue #5](https://github.com/rsp777/ExpenseTracker/issues/5) · [Issue #62](https://github.com/rsp777/ExpenseTracker/issues/62)
@@ -61,6 +61,7 @@ Gradle writes the APK under `app/build/outputs/apk/release/` and the bundle unde
 
 | Version | Highlights | Android build |
 | --- | --- | --- |
+| `1.2.0` | Configurable budget alerts with 80% and 100% defaults, independent monthly alert history for overall and category budgets, and a fix for encrypted backups that contain an overall monthly budget. [Budget alerts](https://github.com/rsp777/ExpenseTracker/issues/25) · [Backup restore fix](https://github.com/rsp777/ExpenseTracker/issues/70) | Version code 5, target SDK 37 |
 | `1.1.1` | Responsive Settings, Analytics drill-down and accessibility improvements, date filters that refresh at local midnight, decimal-comma amount entry, and traceable detached development builds. | Version code 4, target SDK 37 |
 | `1.1.0` | Spending Analytics, CSV export and encrypted offline backup, biometric app lock, and automatic recurring expenses. Room upgrades existing databases to schema 5. | Version code 3, target SDK 37 |
 | `1.0.1` | Monthly and category budgets with local alerts, expense date editing, category lifecycle management, and combined search and filters. The dashboard has a single transaction count, and the version appears in Appearance. Room migrates existing data to schema 4 for budgets. Includes fixes for category persistence and expense validation. [Budget limits](https://github.com/rsp777/ExpenseTracker/issues/3), [UI cleanup](https://github.com/rsp777/ExpenseTracker/issues/14), [Persistence fixes](https://github.com/rsp777/ExpenseTracker/issues/9) | Version code 2, target SDK 37 |
