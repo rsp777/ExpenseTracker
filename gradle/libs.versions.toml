@@ -16,6 +16,7 @@ room = "2.7.2"
 work = "2.10.5"
 coroutinesTest = "1.8.1"
 mockk = "1.13.10"
+jsonJava = "20260814"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -49,6 +50,7 @@ androidx-work-runtime = { group = "androidx.work", name = "work-runtime", versio
 # Testing
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
+json-java = { group = "org.json", name = "json", version.ref = "jsonJava" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
