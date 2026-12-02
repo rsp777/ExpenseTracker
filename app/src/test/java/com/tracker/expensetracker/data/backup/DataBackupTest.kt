@@ -53,6 +53,13 @@ class DataBackupTest {
         )
 
         val plan = planRestore(local, backup)
+        val preview = previewRestore(local, backup)
+
+        assertEquals(RestorePreviewCounts(3, 2), preview.expenses)
+        assertEquals(1, preview.expenses.alreadyPresent)
+        assertEquals(RestorePreviewCounts(1, 0, 1), preview.categories)
+        assertEquals(RestorePreviewCounts(3, 1, 2), preview.budgets)
+        assertFalse(preview.changesAppearance)
 
         assertEquals(listOf(coffee.copy(id = 0), coffee.copy(id = 0, title = "Lunch")), plan.expenses)
         assertTrue(plan.categories.isEmpty())

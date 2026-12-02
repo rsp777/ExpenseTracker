@@ -23,7 +23,7 @@ internal class BackupTooLargeException : IOException()
 internal object BackupCodec {
     const val MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
     private const val FORMAT = "expense-tracker-backup"
-    private const val VERSION = 1
+    const val VERSION = 1
 
     fun encode(snapshot: BackupSnapshot, password: CharArray): ByteArray {
         val payload = JSONObject()

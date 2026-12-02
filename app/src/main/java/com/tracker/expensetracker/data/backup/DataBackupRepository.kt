@@ -72,8 +72,15 @@ class DataBackupRepository(
         return BackupCodec.encode(snapshot, password)
     }
 
-    suspend fun restoreBackup(source: Uri, password: CharArray): RestoreResult = withContext(Dispatchers.IO) {
-        val backup = BackupCodec.decode(readDocument(source), password)
+    internal suspend fun prepareRestore(source: Uri, password: CharArray): PreparedRestore =
+        withContext(Dispatchers.IO) {
+            val backup = BackupCodec.decode(readDocument(source), password)
+            val preview = database.withTransaction { previewRestore(readSnapshot(), backup) }
+            PreparedRestore(backup, preview)
+        }
+
+    internal suspend fun restoreBackup(prepared: PreparedRestore): RestoreResult = withContext(Dispatchers.IO) {
+        val backup = prepared.snapshot
         val plan = database.withTransaction {
             val changes = planRestore(readSnapshot(), backup)
             database.categoryDao().insertCategories(changes.categories)

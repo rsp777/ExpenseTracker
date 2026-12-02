@@ -18,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +37,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracker.expensetracker.R
+import com.tracker.expensetracker.data.backup.RestorePreview
+import com.tracker.expensetracker.data.backup.RestorePreviewCounts
 import java.time.LocalDate
 
 private enum class BackupDialog { OPTIONS, CREATE, SHARE, RESTORE }
@@ -91,6 +94,11 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
             Icons.Default.SaveAlt,
             contentDescription = stringResource(R.string.backup_title),
         )
+    }
+
+    state.restorePreview?.let {
+        RestorePreviewDialog(it, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::dismissRestorePreview)
+        return
     }
 
     when (dialog) {
@@ -161,12 +169,46 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
                 dialog = BackupDialog.OPTIONS
             },
             onConfirm = { passphrase ->
-                restoreSource?.let { viewModel.restore(Uri.parse(it), passphrase) }
+                restoreSource?.let { viewModel.previewRestore(Uri.parse(it), passphrase) }
                 restoreSource = null
                 dialog = BackupDialog.OPTIONS
             },
         )
         null -> Unit
+    }
+}
+
+@Composable
+private fun RestorePreviewDialog(preview: RestorePreview, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_preview_title)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.backup_preview_version, preview.formatVersion))
+                RestorePreviewRow(stringResource(R.string.backup_preview_transactions), preview.expenses)
+                RestorePreviewRow(stringResource(R.string.backup_preview_categories), preview.categories)
+                RestorePreviewRow(stringResource(R.string.backup_preview_budgets), preview.budgets)
+                Text(stringResource(R.string.backup_preview_merge_help))
+                if (preview.changesAppearance) Text(stringResource(R.string.backup_preview_preferences))
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_preview_merge)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun RestorePreviewRow(label: String, counts: RestorePreviewCounts) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(
+            R.string.backup_preview_counts,
+            counts.total, counts.added, counts.alreadyPresent, counts.conflicts,
+        ))
     }
 }
 

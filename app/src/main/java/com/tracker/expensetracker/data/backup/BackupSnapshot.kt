@@ -49,6 +49,40 @@ internal fun planRestore(local: BackupSnapshot, backup: BackupSnapshot): Restore
     return RestorePlan(newExpenses, newCategories, newBudgets)
 }
 
+data class RestorePreviewCounts(val total: Int, val added: Int, val conflicts: Int = 0) {
+    val alreadyPresent: Int get() = total - added - conflicts
+}
+
+data class RestorePreview(
+    val formatVersion: Int,
+    val expenses: RestorePreviewCounts,
+    val categories: RestorePreviewCounts,
+    val budgets: RestorePreviewCounts,
+    val changesAppearance: Boolean,
+)
+
+internal class PreparedRestore(val snapshot: BackupSnapshot, val preview: RestorePreview)
+
+internal fun previewRestore(local: BackupSnapshot, backup: BackupSnapshot): RestorePreview {
+    val plan = planRestore(local, backup)
+    val localCategories = local.categories.associateBy { normalizedId(it.id) }
+    val localBudgets = local.budgets.associateBy { normalizedId(it.scopeId) }
+    val categoryConflicts = backup.categories.count { incoming ->
+        val id = normalizedId(incoming.id)
+        localCategories[id]?.let { it.copy(id = id) != incoming.copy(id = id) } == true
+    }
+    val budgetConflicts = backup.budgets.count { incoming ->
+        localBudgets[normalizedId(incoming.scopeId)]?.let { it.amount != incoming.amount } == true
+    }
+    return RestorePreview(
+        formatVersion = BackupCodec.VERSION,
+        expenses = RestorePreviewCounts(backup.expenses.size, plan.expenses.size),
+        categories = RestorePreviewCounts(backup.categories.size, plan.categories.size, categoryConflicts),
+        budgets = RestorePreviewCounts(backup.budgets.size, plan.budgets.size, budgetConflicts),
+        changesAppearance = local.preferences != backup.preferences,
+    )
+}
+
 internal fun normalizedId(id: String): String = id.uppercase(Locale.ROOT)
 
 private fun ExpenseEntity.restoreKey(): ExpenseEntity = copy(
