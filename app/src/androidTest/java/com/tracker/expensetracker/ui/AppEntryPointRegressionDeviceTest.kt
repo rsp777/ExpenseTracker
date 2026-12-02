@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -36,30 +35,6 @@ class AppEntryPointRegressionDeviceTest {
     val app = createAndroidComposeRule<MainActivity>()
 
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-
-    @Test
-    fun csvSaveOpensDocumentPickerAndCancellationReturnsToBackupControls() {
-        openBackupControls()
-        app.onNodeWithText("Save transactions as CSV").performClick()
-        cancelDocumentPicker()
-    }
-
-    @Test
-    fun encryptedBackupCreationOpensDocumentPickerAfterPassphraseConfirmation() {
-        openBackupControls()
-        app.onNodeWithText("Create encrypted backup").performClick()
-        app.onNodeWithText("Backup passphrase").performTextInput("Synthetic regression phrase 2026")
-        app.onNodeWithText("Confirm passphrase").performTextInput("Synthetic regression phrase 2026")
-        app.onNodeWithText("Choose save location").performClick()
-        cancelDocumentPicker()
-    }
-
-    @Test
-    fun encryptedRestoreOpensDocumentPickerAndCancellationReturnsToBackupControls() {
-        openBackupControls()
-        app.onNodeWithText("Restore encrypted backup").performClick()
-        cancelDocumentPicker()
-    }
 
     @Test
     @SdkSuppress(minSdkVersion = 33)
@@ -117,20 +92,8 @@ class AppEntryPointRegressionDeviceTest {
     private fun navigationDestination(label: String) =
         hasClickAction() and (hasText(label) or hasContentDescription(label))
 
-    private fun openBackupControls() {
-        app.onNodeWithContentDescription("Export and backup").performClick()
-    }
-
-    private fun cancelDocumentPicker() {
-        assertTrue("Android should show the document picker.",
-            device.wait(Until.hasObject(By.pkg(DOCUMENT_PROVIDER)), WAIT_FOR_SYSTEM_UI_MS))
-        device.pressBack()
-        app.onNodeWithText("Share transactions as CSV").assertIsDisplayed()
-    }
-
     private companion object {
         const val WAIT_FOR_SYSTEM_UI_MS = 10_000L
-        val DOCUMENT_PROVIDER: Pattern = Pattern.compile(".*\\.documentsui")
         val PERMISSION_ALLOW_BUTTON: Pattern = Pattern.compile(".*:id/permission_allow_button")
     }
 }

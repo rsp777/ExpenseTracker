@@ -1,7 +1,10 @@
 package com.tracker.expensetracker
 
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -11,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.tracker.expensetracker.notifications.BudgetAlertWorker
@@ -38,6 +42,12 @@ class MainActivity : FragmentActivity() {
     private val dataBackupViewModel: DataBackupViewModel by viewModels { DataBackupViewModel.Factory }
     private val appLockViewModel: AppLockViewModel by viewModels()
     private val recurringViewModel: RecurringExpensesViewModel by viewModels { RecurringExpensesViewModel.Factory }
+
+    private val calendarChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            refreshCalendar()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,9 +96,19 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         appLockViewModel.onForeground(SystemClock.elapsedRealtime())
         super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            calendarChanges,
+            IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     override fun onStop() {
+        unregisterReceiver(calendarChanges)
         appLockViewModel.onBackground(SystemClock.elapsedRealtime(), isChangingConfigurations)
         super.onStop()
     }
@@ -103,10 +123,14 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshCalendar()
+        BudgetAlertWorker.schedule(applicationContext)
+        RecurringExpenseWorker.schedule(applicationContext)
+    }
+
+    private fun refreshCalendar() {
         viewModel.refreshDate()
         budgetViewModel.refreshMonth()
         analyticsViewModel.refreshDate()
-        BudgetAlertWorker.schedule(applicationContext)
-        RecurringExpenseWorker.schedule(applicationContext)
     }
 }
