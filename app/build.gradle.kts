@@ -15,7 +15,7 @@ android {
     namespace = "com.tracker.expensetracker"
     compileSdk = 37
 
-    val baseVersionName = "1.1.0"
+    val baseVersionName = "1.1.1"
     val branch = runCatching { getGitOutput("rev-parse", "--abbrev-ref", "HEAD") }.getOrDefault("dev")
     val commitHash = runCatching { getGitOutput("rev-parse", "--short", "HEAD") }.getOrDefault("dev")
     val isReleaseBuild = when (branch) {
@@ -35,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 37
 
-        versionCode = 3
+        versionCode = 4
         versionName = computedVersionName
 
         buildConfigField("String", "BASE_VERSION_NAME", "\"$baseVersionName\"")
