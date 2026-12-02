@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,6 +42,7 @@ import com.tracker.expensetracker.domain.model.ExpenseCategory
 import com.tracker.expensetracker.domain.model.ExpenseFilter
 import com.tracker.expensetracker.domain.model.ExpenseSummary
 import com.tracker.expensetracker.domain.model.ThemeMode
+import com.tracker.expensetracker.domain.model.parsePositiveAmount
 import com.tracker.expensetracker.ui.CategoryEditorState
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -334,7 +336,11 @@ fun AddEditExpenseSheet(
     onSave: (title: String, amount: Double, category: ExpenseCategory, date: LocalDate, notes: String) -> Unit,
 ) {
     var title by remember { mutableStateOf(expenseToEdit?.title ?: "") }
-    var amountText by remember { mutableStateOf(expenseToEdit?.amount?.toString() ?: "") }
+    val locale = LocalConfiguration.current.locales[0]
+    var amountText by remember {
+        val amount = expenseToEdit?.amount?.takeIf { it.isFinite() }
+        mutableStateOf(amount?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty())
+    }
     var selectedCategory by remember {
         mutableStateOf(expenseToEdit?.category ?: categories.firstOrNull { !it.isArchived } ?: ExpenseCategory.FOOD)
     }
@@ -489,8 +495,8 @@ fun AddEditExpenseSheet(
             Button(
                 enabled = !isSaving,
                 onClick = {
-                    val amount = amountText.toDoubleOrNull()
-                    if (amount == null || !amount.isFinite() || amount <= 0.0) {
+                    val amount = parsePositiveAmount(amountText, locale)
+                    if (amount == null) {
                         showAmountError = true
                         scope.launch { amountRequester.bringIntoView() }
                         return@Button

@@ -27,11 +27,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.BudgetProgress
 import com.tracker.expensetracker.domain.model.BudgetStatus
+import com.tracker.expensetracker.domain.model.parsePositiveAmount
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 
@@ -42,6 +44,7 @@ fun BudgetScreen(
     onRemove: suspend (String?) -> Boolean,
     modifier: Modifier = Modifier
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val overall = state.progress.firstOrNull { it.limit.categoryId == null }
     val categoryBudgets = state.progress.filter { it.limit.categoryId != null }
@@ -174,8 +177,8 @@ fun BudgetScreen(
             },
             confirmButton = {
                 TextButton(enabled = !saving, onClick = {
-                    val amount = amountText.trim().toDoubleOrNull()
-                    if (amount == null || !amount.isFinite() || amount <= 0) {
+                    val amount = parsePositiveAmount(amountText, locale)
+                    if (amount == null) {
                         error = "Enter a limit greater than 0"
                     } else {
                         saving = true
