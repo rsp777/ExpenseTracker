@@ -16,12 +16,19 @@ import com.tracker.expensetracker.data.local.entity.BudgetEntity
 import com.tracker.expensetracker.data.local.entity.CategoryEntity
 import com.tracker.expensetracker.data.local.entity.ExpenseEntity
 import com.tracker.expensetracker.data.local.entity.RecurringExpenseEntity
+import com.tracker.expensetracker.data.local.entity.RecurringOccurrenceEntity
 import com.tracker.expensetracker.domain.model.ExpenseCategory
 import java.util.Locale
 
 @Database(
-    entities = [ExpenseEntity::class, CategoryEntity::class, BudgetEntity::class, RecurringExpenseEntity::class],
-    version = 6,
+    entities = [
+        ExpenseEntity::class,
+        CategoryEntity::class,
+        BudgetEntity::class,
+        RecurringExpenseEntity::class,
+        RecurringOccurrenceEntity::class,
+    ],
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -115,6 +122,33 @@ abstract class ExpenseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recurring_expenses ADD COLUMN endDate INTEGER")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE recurring_occurrences (
+                        scheduleId INTEGER NOT NULL,
+                        occurrenceDate INTEGER NOT NULL,
+                        PRIMARY KEY(scheduleId, occurrenceDate),
+                        FOREIGN KEY(scheduleId) REFERENCES recurring_expenses(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO recurring_occurrences (scheduleId, occurrenceDate)
+                    SELECT id, lastPostedDate FROM recurring_expenses WHERE lastPostedDate IS NOT NULL
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): ExpenseDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -122,7 +156,10 @@ abstract class ExpenseDatabase : RoomDatabase() {
                     ExpenseDatabase::class.java,
                     "expense_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(
+                        MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                        MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                    )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

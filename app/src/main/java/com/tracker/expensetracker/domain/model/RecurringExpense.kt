@@ -34,11 +34,45 @@ data class RecurringExpenseDetails(
     val startDate: LocalDate,
     val notes: String,
     val cadence: RecurrenceCadence,
-)
+    val endDate: LocalDate? = null,
+) {
+    val isEndDateValid: Boolean get() = endDate == null || endDate >= startDate
+}
 
 data class RecurringExpense(
     val id: Long,
     val details: RecurringExpenseDetails,
     val nextDate: LocalDate,
     val paused: Boolean,
+) {
+    val isComplete: Boolean get() = details.endDate?.let { nextDate > it } == true
+}
+
+internal data class UpcomingRecurringExpense(
+    val scheduleId: Long,
+    val title: String,
+    val amount: Double,
+    val date: LocalDate,
 )
+
+internal fun upcomingRecurringExpenses(
+    schedules: List<RecurringExpense>,
+    today: LocalDate,
+): List<UpcomingRecurringExpense> {
+    val previewSize = 5
+    return schedules.asSequence()
+        .filterNot { it.paused || it.isComplete }
+        .flatMap { schedule ->
+            val details = schedule.details
+            val first = details.cadence.firstOnOrAfter(details.startDate, maxOf(today, schedule.nextDate))
+            generateSequence(first) { date ->
+                details.cadence.firstOnOrAfter(details.startDate, date.plusDays(1))
+            }
+                .takeWhile { date -> details.endDate == null || date <= details.endDate }
+                .take(previewSize)
+                .map { date -> UpcomingRecurringExpense(schedule.id, details.title, details.amount, date) }
+        }
+        .sortedWith(compareBy(UpcomingRecurringExpense::date, UpcomingRecurringExpense::scheduleId))
+        .take(previewSize)
+        .toList()
+}

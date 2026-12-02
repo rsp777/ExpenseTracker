@@ -332,7 +332,7 @@ fun AddEditExpenseSheet(
     actionLabel: String? = null,
     dateLabel: String = "Date",
     isSaving: Boolean = false,
-    additionalFields: @Composable () -> Unit = {},
+    additionalFields: @Composable (LocalDate) -> Unit = {},
     onSave: (title: String, amount: Double, category: ExpenseCategory, date: LocalDate, notes: String) -> Unit,
 ) {
     var title by remember { mutableStateOf(expenseToEdit?.title ?: "") }
@@ -480,7 +480,7 @@ fun AddEditExpenseSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            additionalFields()
+            additionalFields(date)
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },

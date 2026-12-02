@@ -46,6 +46,9 @@ class MainActivity : FragmentActivity() {
     private val calendarChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             refreshCalendar()
+            if (intent.action == Intent.ACTION_DATE_CHANGED) {
+                RecurringExpenseWorker.afterScheduleChange(applicationContext)
+            }
         }
     }
 
@@ -131,6 +134,7 @@ class MainActivity : FragmentActivity() {
         viewModel.refreshDate()
         budgetViewModel.refreshMonth()
         analyticsViewModel.refreshDate()
+        recurringViewModel.refreshDate()
         BudgetAlertWorker.schedule(applicationContext)
     }
 }

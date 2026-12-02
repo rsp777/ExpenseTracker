@@ -107,6 +107,11 @@
     <string name="recurring_cancel_detail">Cancel future entries for %1$s.</string>
     <string name="recurring_keep_schedule">Keep schedule</string>
     <string name="recurring_start_date">Start date</string>
+    <string name="recurring_end_date_set">Set end date (optional)</string>
+    <string name="recurring_end_date_value">End date: %1$s</string>
+    <string name="recurring_end_date_clear">Remove end date</string>
+    <string name="recurring_end_date_inclusive">An entry can still post on the end date.</string>
+    <string name="recurring_end_date_invalid">The end date must be on or after the start date.</string>
     <string name="recurring_frequency">Frequency</string>
     <string name="recurring_daily">Daily</string>
     <string name="recurring_weekly">Weekly</string>
@@ -114,6 +119,9 @@
     <string name="recurring_yearly">Yearly</string>
     <string name="recurring_category_and_cadence">%1$s · %2$s</string>
     <string name="recurring_next_date">Next entry on %1$s</string>
+    <string name="recurring_complete">Schedule complete</string>
+    <string name="recurring_upcoming">Upcoming recurring entries</string>
+    <string name="recurring_no_upcoming">No upcoming entries.</string>
     <string name="recurring_save_error">Couldn’t update the schedule. Try again.</string>
     <string name="recurring_notifications_settings">Recurring notification settings</string>
     <string name="recurring_notifications_title">Recurring expenses</string>

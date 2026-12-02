@@ -21,10 +21,11 @@ data class RecurringExpenseEntity(
     val nextDate: LocalDate,
     val lastPostedDate: LocalDate? = null,
     val paused: Boolean = false,
+    val endDate: LocalDate? = null,
 ) {
     fun toDomain() = RecurringExpense(
         id,
-        RecurringExpenseDetails(title, amount, category, startDate, notes, RecurrenceCadence.valueOf(cadence)),
+        RecurringExpenseDetails(title, amount, category, startDate, notes, RecurrenceCadence.valueOf(cadence), endDate),
         nextDate,
         paused,
     )
