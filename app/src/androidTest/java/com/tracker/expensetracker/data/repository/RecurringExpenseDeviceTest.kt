@@ -1,6 +1,7 @@
 package com.tracker.expensetracker.data.repository
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,6 +10,7 @@ import com.tracker.expensetracker.data.local.entity.BudgetEntity
 import com.tracker.expensetracker.data.local.entity.CategoryEntity
 import com.tracker.expensetracker.data.local.entity.ExpenseEntity
 import com.tracker.expensetracker.data.local.entity.RecurringExpenseEntity
+import com.tracker.expensetracker.data.local.entity.RecurringOccurrenceEntity
 import com.tracker.expensetracker.domain.model.ExpenseCategory
 import com.tracker.expensetracker.domain.model.RecurrenceCadence
 import com.tracker.expensetracker.domain.model.RecurringExpenseDetails
@@ -158,6 +160,7 @@ class RecurringExpenseDeviceTest {
                 opening.categoryDao().insertCategory(category)
                 opening.budgetDao().upsert(BudgetEntity("QA_TEST", 100.0))
                 val legacySchema = opening.openHelper.writableDatabase
+                legacySchema.execSQL("DROP TABLE recurring_occurrences")
                 legacySchema.execSQL("DROP TABLE recurring_expenses")
                 legacySchema.execSQL("ALTER TABLE expenses RENAME TO current_expenses")
                 legacySchema.execSQL(
@@ -185,6 +188,7 @@ class RecurringExpenseDeviceTest {
                     ExpenseDatabase.MIGRATION_4_5,
                     ExpenseDatabase.MIGRATION_5_6,
                     ExpenseDatabase.MIGRATION_6_7,
+                    ExpenseDatabase.MIGRATION_7_8,
                 )
                 .build()
             try {
@@ -223,6 +227,7 @@ class RecurringExpenseDeviceTest {
             try {
                 opening.recurringExpenseDao().insert(existing)
                 val legacy = opening.openHelper.writableDatabase
+                legacy.execSQL("DROP TABLE recurring_occurrences")
                 legacy.execSQL("ALTER TABLE recurring_expenses RENAME TO current_recurring")
                 legacy.execSQL("DROP INDEX index_recurring_expenses_paused_nextDate")
                 ExpenseDatabase.MIGRATION_4_5.migrate(legacy)
@@ -239,13 +244,120 @@ class RecurringExpenseDeviceTest {
                 opening.close()
             }
             val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_6_7)
+                .addMigrations(ExpenseDatabase.MIGRATION_6_7, ExpenseDatabase.MIGRATION_7_8)
                 .build()
             try {
                 assertEquals(existing, migrated.recurringExpenseDao().find(existing.id))
                 val repository = RecurringExpenseRepositoryImpl(migrated)
                 assertTrue(repository.setPaused(existing.id, false, existing.nextDate))
                 assertEquals(1, repository.postDueExpenses(existing.nextDate))
+            } finally {
+                migrated.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
+    @Test
+    fun staleOccurrenceAfterRestartAndEditDoesNotDuplicateAcrossTheYearBoundary() = runBlocking {
+        val name = "recurring-restart-${UUID.randomUUID()}"
+        val december = LocalDate.of(2026, 12, 31)
+        val january = december.plusDays(1)
+        val daily = template.copy(startDate = december, cadence = RecurrenceCadence.DAILY)
+        try {
+            val original = Room.databaseBuilder(context, ExpenseDatabase::class.java, name).build()
+            val id = try {
+                val repository = RecurringExpenseRepositoryImpl(original)
+                assertTrue(repository.save(null, daily, december))
+                assertEquals(1, repository.postDueExpenses(december))
+                repository.observeSchedules().first().single().id
+            } finally {
+                original.close()
+            }
+
+            val reopened = Room.databaseBuilder(context, ExpenseDatabase::class.java, name).build()
+            try {
+                val repository = RecurringExpenseRepositoryImpl(reopened)
+                val dao = reopened.recurringExpenseDao()
+                assertTrue(repository.save(id, daily.copy(title = "Edited after restart"), january))
+                val schedule = checkNotNull(dao.find(id))
+                assertEquals(january, schedule.nextDate)
+                dao.update(schedule.copy(nextDate = december, lastPostedDate = null))
+
+                assertEquals(1, repository.postDueExpenses(january))
+                assertEquals(0, repository.postDueExpenses(december))
+                assertEquals(0, repository.postDueExpenses(january))
+                val entries = reopened.expenseDao().getAllExpenses().first()
+                assertEquals(listOf(january, december), entries.map { it.date })
+                assertEquals(listOf("Edited after restart", daily.title), entries.map { it.title })
+
+                assertTrue(repository.cancel(id))
+                assertEquals(0, repository.postDueExpenses(january.plusDays(1)))
+                assertEquals(entries, reopened.expenseDao().getAllExpenses().first())
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
+    @Test
+    fun failedExpenseInsertRollsBackTheClaimAndCanBeRetried() = runBlocking {
+        withDatabase { db, repository ->
+            assertTrue(repository.save(null, template, firstDate))
+            val sqlite = db.openHelper.writableDatabase
+            sqlite.execSQL(
+                """
+                CREATE TRIGGER reject_test_expense BEFORE INSERT ON expenses
+                BEGIN SELECT RAISE(ABORT, 'Synthetic insert failure'); END
+                """.trimIndent()
+            )
+
+            val failure = runCatching { repository.postDueExpenses(firstDate) }.exceptionOrNull()
+            assertTrue(failure is SQLiteException)
+            assertTrue(db.expenseDao().getAllExpenses().first().isEmpty())
+            assertEquals(firstDate, repository.observeSchedules().first().single().nextDate)
+
+            sqlite.execSQL("DROP TRIGGER reject_test_expense")
+            assertEquals(1, repository.postDueExpenses(firstDate))
+            assertEquals(0, repository.postDueExpenses(firstDate))
+            assertEquals(firstDate, db.expenseDao().getAllExpenses().first().single().date)
+        }
+    }
+
+    @Test
+    fun version7UpgradeSeedsTheLatestPostedDateWithoutRecreatingAnExpense() = runBlocking {
+        val name = "recurring-occurrence-migration-${UUID.randomUUID()}"
+        try {
+            val opening = Room.databaseBuilder(context, ExpenseDatabase::class.java, name).build()
+            val schedule = try {
+                val repository = RecurringExpenseRepositoryImpl(opening)
+                assertTrue(repository.save(null, template, firstDate))
+                assertEquals(1, repository.postDueExpenses(firstDate))
+                val sqlite = opening.openHelper.writableDatabase
+                sqlite.execSQL("DROP TABLE recurring_occurrences")
+                sqlite.version = 7
+                repository.observeSchedules().first().single()
+            } finally {
+                opening.close()
+            }
+
+            val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
+                .addMigrations(ExpenseDatabase.MIGRATION_7_8)
+                .build()
+            try {
+                val repository = RecurringExpenseRepositoryImpl(migrated)
+                assertEquals(schedule, repository.observeSchedules().first().single())
+                assertEquals(-1L, migrated.recurringExpenseDao().claimOccurrence(
+                    RecurringOccurrenceEntity(schedule.id, firstDate),
+                ))
+                assertEquals(0, repository.postDueExpenses(firstDate))
+                assertEquals(firstDate, migrated.expenseDao().getAllExpenses().first().single().date)
+                assertEquals(1, repository.postDueExpenses(schedule.nextDate))
             } finally {
                 migrated.close()
             }
