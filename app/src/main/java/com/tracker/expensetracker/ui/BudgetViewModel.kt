@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.tracker.expensetracker.ExpenseTrackerApplication
+import com.tracker.expensetracker.data.repository.BudgetAlertPreferences
 import com.tracker.expensetracker.domain.model.AppCurrency
+import com.tracker.expensetracker.domain.model.BudgetAlertThresholds
 import com.tracker.expensetracker.domain.model.BudgetLimit
 import com.tracker.expensetracker.domain.model.BudgetProgress
 import com.tracker.expensetracker.domain.model.ExpenseCategory
@@ -15,6 +17,7 @@ import com.tracker.expensetracker.domain.model.calculateBudgetProgress
 import com.tracker.expensetracker.domain.repository.BudgetRepository
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.UserPreferencesRepository
+import com.tracker.expensetracker.notifications.BudgetAlertWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,26 +30,46 @@ data class BudgetUiState(
     val month: YearMonth = YearMonth.now(),
     val progress: List<BudgetProgress> = emptyList(),
     val categories: List<ExpenseCategory> = emptyList(),
-    val currency: AppCurrency = AppCurrency.USD
+    val currency: AppCurrency = AppCurrency.USD,
+    val alertThresholds: BudgetAlertThresholds = BudgetAlertThresholds(),
 )
 
 class BudgetViewModel(
     private val budgets: BudgetRepository,
     expenses: ExpenseRepository,
-    preferences: UserPreferencesRepository
+    preferences: UserPreferencesRepository,
+    private val alertPreferences: BudgetAlertPreferences,
+    private val scheduleAlerts: () -> Unit,
 ) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
 
-    val state = combine(
+    private val progress = combine(
         month,
         budgets.observeLimits(),
         expenses.getAllExpenses(),
-        expenses.getAllCategories(),
-        preferences.selectedCurrency
-    ) { month, limits, expenses, categories, currency ->
-        BudgetUiState(month, calculateBudgetProgress(month, limits, expenses), categories, currency)
+        alertPreferences.thresholds,
+    ) { month, limits, entries, thresholds ->
+        BudgetUiState(
+            month = month,
+            progress = calculateBudgetProgress(month, limits, entries, thresholds),
+            alertThresholds = thresholds,
+        )
+    }
+
+    val state = combine(progress, expenses.getAllCategories(), preferences.selectedCurrency) { budget, categories, currency ->
+        budget.copy(categories = categories, currency = currency)
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetUiState())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            BudgetUiState(alertThresholds = alertPreferences.thresholds.value),
+        )
+
+    fun saveAlertThresholds(thresholds: BudgetAlertThresholds) {
+        if (thresholds == alertPreferences.thresholds.value) return
+        alertPreferences.saveThresholds(thresholds)
+        scheduleAlerts()
+    }
 
     fun refreshMonth() {
         month.value = YearMonth.now()
@@ -74,7 +97,9 @@ class BudgetViewModel(
                 BudgetViewModel(
                     application.container.budgetRepository,
                     application.container.expenseRepository,
-                    application.container.userPreferencesRepository
+                    application.container.userPreferencesRepository,
+                    application.container.budgetAlertPreferences,
+                    { BudgetAlertWorker.schedule(application) },
                 )
             }
         }
