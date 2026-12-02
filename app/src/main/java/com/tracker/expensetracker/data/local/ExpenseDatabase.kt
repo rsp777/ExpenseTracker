@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import com.tracker.expensetracker.data.local.dao.PortableSettingsDao
+import com.tracker.expensetracker.data.local.entity.PortableSettingsEntity
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tracker.expensetracker.data.local.converter.Converters
 import com.tracker.expensetracker.data.local.dao.BudgetDao
@@ -27,8 +29,9 @@ import java.util.Locale
         BudgetEntity::class,
         RecurringExpenseEntity::class,
         RecurringOccurrenceEntity::class,
+        PortableSettingsEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -37,6 +40,7 @@ abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun budgetDao(): BudgetDao
     abstract fun recurringExpenseDao(): RecurringExpenseDao
+    abstract fun portableSettingsDao(): PortableSettingsDao
 
     companion object {
         @Volatile
@@ -149,6 +153,26 @@ abstract class ExpenseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recurring_expenses ADD COLUMN backupId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE recurring_expenses SET backupId = lower(hex(randomblob(16)))")
+                db.execSQL("CREATE UNIQUE INDEX index_recurring_expenses_backupId ON recurring_expenses(backupId)")
+                db.execSQL(
+                    """
+                    CREATE TABLE portable_settings (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        currencyCode TEXT NOT NULL,
+                        themeId TEXT NOT NULL,
+                        themeModeName TEXT NOT NULL,
+                        nearLimitPercent INTEGER NOT NULL,
+                        limitPercent INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): ExpenseDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -158,7 +182,7 @@ abstract class ExpenseDatabase : RoomDatabase() {
                 )
                     .addMigrations(
                         MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                        MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                        MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

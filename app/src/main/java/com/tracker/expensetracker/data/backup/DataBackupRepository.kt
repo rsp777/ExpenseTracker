@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.tracker.expensetracker.data.local.ExpenseDatabase
-import com.tracker.expensetracker.data.repository.UserPreferencesRepositoryImpl
+import com.tracker.expensetracker.data.local.entity.PortableSettingsEntity
+import com.tracker.expensetracker.data.local.entity.RecurringOccurrenceEntity
+import com.tracker.expensetracker.data.repository.PortableSettingsRepository
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.data.local.entity.ExpenseEntity
 import kotlinx.coroutines.Dispatchers
@@ -21,24 +23,39 @@ class DataBackupRepository(
     private val context: Context,
     private val database: ExpenseDatabase,
     private val expenses: ExpenseRepository,
-    private val preferences: UserPreferencesRepositoryImpl,
-    private val onExpensesChanged: () -> Unit,
+    private val settings: PortableSettingsRepository,
+    private val onDataChanged: () -> Unit,
 ) {
-    data class RestoreResult(val expenses: Int, val categories: Int, val budgets: Int)
+    data class RestoreResult(
+        val expenses: Int,
+        val categories: Int,
+        val budgets: Int,
+        val schedules: Int = 0,
+        val replaced: Boolean = false,
+    )
+
+    internal enum class RestoreMode { MERGE, REPLACE }
+
+    internal sealed interface RestoreOutcome {
+        data class Applied(val result: RestoreResult) : RestoreOutcome
+        class ReviewAgain(val prepared: PreparedRestore) : RestoreOutcome
+    }
 
     suspend fun saveCsv(destination: Uri) = withContext(Dispatchers.IO) {
         val entries = expenses.getAllExpenses().first().map(ExpenseEntity::fromDomainModel)
+        val currency = settings.read().currency()
         writeTo(destination) { output ->
             val writer = output.bufferedWriter()
-            writer.writeExpenseCsv(entries, preferences.selectedCurrency.value)
+            writer.writeExpenseCsv(entries, currency)
             writer.flush()
         }
     }
 
     suspend fun createShareableCsv(): Uri = withContext(Dispatchers.IO) {
         val entries = expenses.getAllExpenses().first().map(ExpenseEntity::fromDomainModel)
+        val currency = settings.read().currency()
         createShareableFile("expenses-", ".csv") { file ->
-            file.bufferedWriter().use { it.writeExpenseCsv(entries, preferences.selectedCurrency.value) }
+            file.bufferedWriter().use { it.writeExpenseCsv(entries, currency) }
         }
     }
 
@@ -69,44 +86,84 @@ class DataBackupRepository(
 
     private suspend fun createBackupDocument(password: CharArray): ByteArray {
         val snapshot = database.withTransaction { readSnapshot() }
-        return BackupCodec.encode(snapshot, password)
+        return BackupCodec.encode(snapshot.withExportCategoryReferences(), password)
     }
 
     internal suspend fun prepareRestore(source: Uri, password: CharArray): PreparedRestore =
         withContext(Dispatchers.IO) {
             val backup = BackupCodec.decode(readDocument(source), password)
-            val preview = database.withTransaction { previewRestore(readSnapshot(), backup) }
-            PreparedRestore(backup, preview)
+            database.withTransaction { prepareRestore(backup, readSnapshot()) }
         }
 
-    internal suspend fun restoreBackup(prepared: PreparedRestore): RestoreResult = withContext(Dispatchers.IO) {
-        val backup = prepared.snapshot
-        val plan = database.withTransaction {
-            val changes = planRestore(readSnapshot(), backup)
-            database.categoryDao().insertCategories(changes.categories)
-            database.expenseDao().insertRestoredExpenses(changes.expenses)
-            for (budget in changes.budgets) database.budgetDao().upsert(budget)
-            changes
+    internal suspend fun restoreBackup(prepared: PreparedRestore, mode: RestoreMode): RestoreOutcome =
+        withContext(Dispatchers.IO) {
+            val backup = prepared.snapshot
+            val outcome = database.withTransaction {
+                val local = readSnapshot()
+                if (local != prepared.baseline) {
+                    return@withTransaction RestoreOutcome.ReviewAgain(prepareRestore(backup, local))
+                }
+                val replacing = mode == RestoreMode.REPLACE
+                if (replacing && backup.formatVersion != BackupCodec.VERSION) throw UnsupportedBackupVersionException()
+                val plan = if (replacing) replacementPlan(backup) else planRestore(local, backup)
+                if (replacing) {
+                    database.recurringExpenseDao().clear()
+                    database.expenseDao().clear()
+                    database.budgetDao().clear()
+                    database.categoryDao().clear()
+                }
+                apply(plan)
+                val preferences = backup.settingsForRestore(local)
+                database.portableSettingsDao().save(
+                    PortableSettingsEntity(
+                        currencyCode = preferences.currency.code,
+                        themeId = preferences.theme.id,
+                        themeModeName = preferences.themeMode.name,
+                        nearLimitPercent = preferences.thresholds.nearLimitPercent,
+                        limitPercent = preferences.thresholds.limitPercent,
+                    )
+                )
+                RestoreOutcome.Applied(
+                    RestoreResult(
+                        plan.expenses.size, plan.categories.size, plan.budgets.size,
+                        plan.schedules.count { it.rule.id == 0L }, replaced = replacing,
+                    )
+                )
+            }
+            if (outcome is RestoreOutcome.Applied) onDataChanged()
+            outcome
         }
-        preferences.restorePreferences(
-            backup.preferences.currency,
-            backup.preferences.theme,
-            backup.preferences.themeMode,
-        )
-        if (plan.expenses.isNotEmpty() || plan.budgets.isNotEmpty()) onExpensesChanged()
-        RestoreResult(plan.expenses.size, plan.categories.size, plan.budgets.size)
+
+    private suspend fun apply(plan: RestorePlan) {
+        database.categoryDao().insertCategories(plan.categories)
+        database.expenseDao().insertRestoredExpenses(plan.expenses)
+        for (budget in plan.budgets) database.budgetDao().upsert(budget)
+        val recurring = database.recurringExpenseDao()
+        for ((rule, dates) in plan.schedules) {
+            val id = if (rule.id == 0L) recurring.insert(rule) else {
+                recurring.update(rule)
+                rule.id
+            }
+            recurring.insertOccurrences(dates.map { RecurringOccurrenceEntity(id, it) })
+        }
     }
 
-    private suspend fun readSnapshot() = BackupSnapshot(
-        expenses = database.expenseDao().getAllExpenses().first(),
-        categories = database.categoryDao().getAllCategories().first(),
-        budgets = database.budgetDao().observeLimits().first(),
-        preferences = BackupPreferences(
-            preferences.selectedCurrency.value,
-            preferences.selectedTheme.value,
-            preferences.themeMode.value,
-        ),
-    )
+    private suspend fun readSnapshot(): BackupSnapshot {
+        val preferences = settings.read()
+        val recurring = database.recurringExpenseDao()
+        val occurrences = recurring.getOccurrences().groupBy { it.scheduleId }
+        return BackupSnapshot(
+            expenses = database.expenseDao().getAllExpenses().first(),
+            categories = database.categoryDao().getAllCategories().first(),
+            budgets = database.budgetDao().observeLimits().first(),
+            preferences = BackupPreferences(
+                preferences.currency(), preferences.theme(), preferences.themeMode(), preferences.thresholds(),
+            ),
+            schedules = recurring.observeSchedules().first().map { rule ->
+                BackupSchedule(rule, occurrences[rule.id].orEmpty().map { it.occurrenceDate })
+            },
+        )
+    }
 
     private fun writeTo(uri: Uri, write: (OutputStream) -> Unit) {
         require(uri.scheme == "content")

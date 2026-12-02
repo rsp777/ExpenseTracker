@@ -14,6 +14,9 @@ interface BudgetDao {
     @Upsert
     suspend fun upsert(budget: BudgetEntity)
 
+    @Query("DELETE FROM budgets")
+    suspend fun clear()
+
     @Query("DELETE FROM budgets WHERE scopeId = :scopeId")
     suspend fun remove(scopeId: String)
 }

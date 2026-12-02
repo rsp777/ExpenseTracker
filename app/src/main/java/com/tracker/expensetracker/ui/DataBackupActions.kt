@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracker.expensetracker.R
+import com.tracker.expensetracker.data.backup.DataBackupRepository.RestoreMode
 import com.tracker.expensetracker.data.backup.RestorePreview
 import com.tracker.expensetracker.data.backup.RestorePreviewCounts
 import java.time.LocalDate
@@ -96,8 +97,13 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
         )
     }
 
-    state.restorePreview?.let {
-        RestorePreviewDialog(it, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::dismissRestorePreview)
+    state.restorePreview?.let { preview ->
+        BackupRestoreReview(
+            preview = preview,
+            needsReview = state.restoreNeedsReview,
+            onConfirm = viewModel::confirmRestore,
+            onDismiss = viewModel::dismissRestorePreview,
+        )
         return
     }
 
@@ -134,7 +140,8 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
                     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     state.message?.let { Text(stringResource(it)) }
                     state.restored?.let {
-                        Text(stringResource(R.string.backup_restored, it.expenses, it.categories, it.budgets))
+                        val message = if (it.replaced) R.string.backup_replaced else R.string.backup_restored
+                        Text(stringResource(message, it.expenses, it.categories, it.budgets, it.schedules))
                     }
                 }
             },
@@ -179,7 +186,41 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
 }
 
 @Composable
-private fun RestorePreviewDialog(preview: RestorePreview, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun BackupRestoreReview(
+    preview: RestorePreview,
+    needsReview: Boolean,
+    onConfirm: (RestoreMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirmingReplacement by rememberSaveable { mutableStateOf(false) }
+    if (confirmingReplacement && preview.replacementRecords != null) {
+        ReplaceBackupDialog(
+            preview,
+            onConfirm = {
+                confirmingReplacement = false
+                onConfirm(RestoreMode.REPLACE)
+            },
+            onDismiss = { confirmingReplacement = false },
+        )
+    } else {
+        RestorePreviewDialog(
+            preview = preview,
+            needsReview = needsReview,
+            onMerge = { onConfirm(RestoreMode.MERGE) },
+            onReviewReplacement = { confirmingReplacement = true },
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun RestorePreviewDialog(
+    preview: RestorePreview,
+    needsReview: Boolean,
+    onMerge: () -> Unit,
+    onReviewReplacement: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_preview_title)) },
@@ -188,15 +229,31 @@ private fun RestorePreviewDialog(preview: RestorePreview, onConfirm: () -> Unit,
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (needsReview) Text(stringResource(R.string.backup_preview_changed))
                 Text(stringResource(R.string.backup_preview_version, preview.formatVersion))
                 RestorePreviewRow(stringResource(R.string.backup_preview_transactions), preview.expenses)
                 RestorePreviewRow(stringResource(R.string.backup_preview_categories), preview.categories)
                 RestorePreviewRow(stringResource(R.string.backup_preview_budgets), preview.budgets)
+                if (preview.replacementRecords != null) {
+                    RestorePreviewRow(stringResource(R.string.backup_preview_schedules), preview.schedules)
+                }
                 Text(stringResource(R.string.backup_preview_merge_help))
-                if (preview.changesAppearance) Text(stringResource(R.string.backup_preview_preferences))
+                if (preview.changesPreferences) {
+                    Text(stringResource(
+                        if (preview.replacementRecords == null) R.string.backup_preview_legacy_preferences
+                        else R.string.backup_preview_preferences
+                    ))
+                }
+                if (preview.replacementRecords == null) {
+                    Text(stringResource(R.string.backup_preview_legacy_merge_only))
+                } else {
+                    TextButton(onClick = onReviewReplacement) {
+                        Text(stringResource(R.string.backup_review_replacement), color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_preview_merge)) } },
+        confirmButton = { TextButton(onClick = onMerge) { Text(stringResource(R.string.backup_preview_merge)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
@@ -210,6 +267,34 @@ private fun RestorePreviewRow(label: String, counts: RestorePreviewCounts) {
             counts.total, counts.added, counts.alreadyPresent, counts.conflicts,
         ))
     }
+}
+
+@Composable
+private fun ReplaceBackupDialog(preview: RestorePreview, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val replacement = preview.replacementRecords ?: return
+    val current = preview.currentRecords
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_replace_title)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.backup_replace_help))
+                Text(stringResource(R.string.backup_replace_transactions, current.expenses, replacement.expenses))
+                Text(stringResource(R.string.backup_replace_categories, current.categories, replacement.categories))
+                Text(stringResource(R.string.backup_replace_budgets, current.budgets, replacement.budgets))
+                Text(stringResource(R.string.backup_replace_schedules, current.schedules, replacement.schedules))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.backup_replace_confirm), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }
 
 @Composable

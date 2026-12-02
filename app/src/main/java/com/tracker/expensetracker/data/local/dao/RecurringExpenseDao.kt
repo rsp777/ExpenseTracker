@@ -38,6 +38,15 @@ interface RecurringExpenseDao {
     @Update
     suspend fun update(schedule: RecurringExpenseEntity)
 
+    @Query("SELECT * FROM recurring_occurrences ORDER BY scheduleId, occurrenceDate")
+    suspend fun getOccurrences(): List<RecurringOccurrenceEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertOccurrences(occurrences: List<RecurringOccurrenceEntity>)
+
+    @Query("DELETE FROM recurring_expenses")
+    suspend fun clear()
+
     @Query("DELETE FROM recurring_expenses WHERE id = :id")
     suspend fun delete(id: Long): Int
 }

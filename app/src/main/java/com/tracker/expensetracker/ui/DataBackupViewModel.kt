@@ -28,6 +28,7 @@ data class DataBackupUiState(
     val restored: DataBackupRepository.RestoreResult? = null,
     val shareDocument: BackupShareDocument? = null,
     val restorePreview: RestorePreview? = null,
+    val restoreNeedsReview: Boolean = false,
 )
 
 data class BackupShareDocument(val uri: Uri, val mimeType: String)
@@ -88,10 +89,18 @@ class DataBackupViewModel(private val repository: DataBackupRepository) : ViewMo
         }
     }
 
-    fun confirmRestore() {
+    internal fun confirmRestore(mode: DataBackupRepository.RestoreMode) {
         val prepared = preparedRestore ?: return
         preparedRestore = null
-        perform { DataBackupUiState(restored = repository.restoreBackup(prepared)) }
+        perform {
+            when (val outcome = repository.restoreBackup(prepared, mode)) {
+                is DataBackupRepository.RestoreOutcome.Applied -> DataBackupUiState(restored = outcome.result)
+                is DataBackupRepository.RestoreOutcome.ReviewAgain -> {
+                    preparedRestore = outcome.prepared
+                    DataBackupUiState(restorePreview = outcome.prepared.preview, restoreNeedsReview = true)
+                }
+            }
+        }
     }
 
     fun dismissRestorePreview() {
