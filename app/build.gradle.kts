@@ -18,8 +18,17 @@ android {
     val baseVersionName = "1.1.0"
     val branch = runCatching { getGitOutput("rev-parse", "--abbrev-ref", "HEAD") }.getOrDefault("dev")
     val commitHash = runCatching { getGitOutput("rev-parse", "--short", "HEAD") }.getOrDefault("dev")
-    val isDevBranch = branch == "dev" || branch.startsWith("dev-") || branch.startsWith("feature/")
-    val computedVersionName = if (isDevBranch) "$baseVersionName-dev.$commitHash" else baseVersionName
+    val isReleaseBuild = when (branch) {
+        "main" -> true
+        "HEAD" -> {
+            val isMainPush = providers.environmentVariable("GITHUB_EVENT_NAME").orNull == "push" &&
+                providers.environmentVariable("GITHUB_REF").orNull == "refs/heads/main"
+            val releaseTag = "v$baseVersionName"
+            isMainPush || getGitOutput("tag", "--points-at", "HEAD", "--list", releaseTag) == releaseTag
+        }
+        else -> false
+    }
+    val computedVersionName = if (isReleaseBuild) baseVersionName else "$baseVersionName-dev.$commitHash"
 
     defaultConfig {
         applicationId = "com.tracker.expensetracker"
@@ -32,7 +41,7 @@ android {
         buildConfigField("String", "BASE_VERSION_NAME", "\"$baseVersionName\"")
         buildConfigField("String", "GIT_BRANCH", "\"$branch\"")
         buildConfigField("String", "GIT_COMMIT_HASH", "\"$commitHash\"")
-        buildConfigField("Boolean", "IS_DEV_BUILD", "$isDevBranch")
+        buildConfigField("Boolean", "IS_DEV_BUILD", "${!isReleaseBuild}")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
