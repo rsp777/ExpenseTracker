@@ -146,6 +146,7 @@ internal fun ExpenseScreen(
                     state = budgetState,
                     onSave = budgetViewModel::saveLimit,
                     onRemove = budgetViewModel::removeLimit,
+                    onSaveAlertThresholds = budgetViewModel::saveAlertThresholds,
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
             } else if (selectedTab == ExpenseTab.ANALYTICS) {

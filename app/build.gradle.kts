@@ -15,7 +15,7 @@ android {
     namespace = "com.tracker.expensetracker"
     compileSdk = 37
 
-    val baseVersionName = "1.1.1"
+    val baseVersionName = "1.2.0"
     val branch = runCatching { getGitOutput("rev-parse", "--abbrev-ref", "HEAD") }.getOrDefault("dev")
     val commitHash = runCatching { getGitOutput("rev-parse", "--short", "HEAD") }.getOrDefault("dev")
     val isReleaseBuild = when (branch) {
@@ -35,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 37
 
-        versionCode = 4
+        versionCode = 5
         versionName = computedVersionName
 
         buildConfigField("String", "BASE_VERSION_NAME", "\"$baseVersionName\"")
@@ -108,12 +108,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation(libs.json.java)
 
     // Android / UI Testing
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.uiautomator)
+    androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 
     debugImplementation(libs.androidx.compose.ui.tooling)

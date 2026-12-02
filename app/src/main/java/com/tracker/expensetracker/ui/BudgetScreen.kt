@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tracker.expensetracker.domain.model.AppCurrency
+import com.tracker.expensetracker.domain.model.BudgetAlertThresholds
 import com.tracker.expensetracker.domain.model.BudgetProgress
 import com.tracker.expensetracker.domain.model.BudgetStatus
 import com.tracker.expensetracker.domain.model.parsePositiveAmount
@@ -42,7 +43,8 @@ fun BudgetScreen(
     state: BudgetUiState,
     onSave: suspend (String?, Double) -> Boolean,
     onRemove: suspend (String?) -> Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSaveAlertThresholds: (BudgetAlertThresholds) -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
@@ -115,7 +117,12 @@ fun BudgetScreen(
                 }
             }
         }
-        item { BudgetAlertSettings() }
+        item {
+            Column {
+                BudgetAlertThresholdSettings(state.alertThresholds, onSaveAlertThresholds)
+                BudgetAlertSettings()
+            }
+        }
     }
 
     if (choosingCategory) {
