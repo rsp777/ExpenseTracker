@@ -124,7 +124,6 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         refreshCalendar()
-        BudgetAlertWorker.schedule(applicationContext)
         RecurringExpenseWorker.schedule(applicationContext)
     }
 
@@ -132,5 +131,6 @@ class MainActivity : FragmentActivity() {
         viewModel.refreshDate()
         budgetViewModel.refreshMonth()
         analyticsViewModel.refreshDate()
+        BudgetAlertWorker.schedule(applicationContext)
     }
 }
