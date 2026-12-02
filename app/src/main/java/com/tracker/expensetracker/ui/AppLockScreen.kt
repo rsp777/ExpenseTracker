@@ -21,7 +21,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -90,16 +89,17 @@ internal fun AppLockSettingsAction(
     onClearMessage: () -> Unit,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = {
-        onClearMessage()
-        visible = true
-    }) {
-        Icon(
-            imageVector = Icons.Default.Lock,
-            contentDescription = stringResource(R.string.app_lock_title),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-    }
+    SettingsItem(
+        label = stringResource(R.string.app_lock_title),
+        summary = stringResource(
+            if (state.session.isEnabled) R.string.settings_app_lock_enabled else R.string.app_lock_off
+        ),
+        icon = Icons.Default.Lock,
+        onClick = {
+            onClearMessage()
+            visible = true
+        },
+    )
     if (!visible) return
 
     AlertDialog(
