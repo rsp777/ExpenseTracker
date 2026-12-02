@@ -20,7 +20,7 @@ Save JVM and device results from `app/build/reports/tests/testDebugUnitTest/` an
 
 | Feature | Positive cases | Negative and edge cases | Evidence |
 | --- | --- | --- | --- |
-| [#1 Export and backup](https://github.com/rsp777/ExpenseTracker/issues/1) | CSV quoting and formatting, all three document launchers, encrypted round trip and restore of preferences | Cancel file pickers, wrong passphrase, tampering, malformed or oversized inputs, unknown format version, spreadsheet formula cells, repeat restore and conflict retention | AppEntryPointRegressionDeviceTest, DataBackupTest, DataBackupDeviceTest |
+| [#1 Export and backup](https://github.com/rsp777/ExpenseTracker/issues/1) | CSV quoting and formatting, all three document launchers, encrypted round trip and restore of preferences | Cancel file pickers, wrong passphrase, tampering, malformed or oversized inputs, unknown format version, spreadsheet formula cells, repeat restore and conflict retention | DocumentPickerDeviceTest, DataBackupTest, DataBackupDeviceTest |
 | [#2 Analytics](https://github.com/rsp777/ExpenseTracker/issues/2) | Exact decimal totals by category, day and month, daily average, chart interactions | Empty periods, zero-spend days, invalid and future expenses, inclusive date boundaries, leap day and year crossing | SpendingAnalyticsTest, ReleaseFinanceRegressionTest, manual chart checks |
 | [#3 Budgets](https://github.com/rsp777/ExpenseTracker/issues/3) | Monthly and category totals, Android notification prompt, migration of expenses, budgets, and category metadata | 80%, 100% and over-limit boundaries, case-independent archived category IDs, month rollover, permission cancellation | BudgetTest, BudgetMigrationTest, ReleaseFinanceRegressionTest, AppEntryPointRegressionDeviceTest |
 | [#4 Recurring expenses](https://github.com/rsp777/ExpenseTracker/issues/4) | Cadence calculation, automatic post, pause/resume/edit/cancel, migration to recurring schema | Same-day retries and concurrent workers, late catch-up, leap day, year/month boundaries and cancellation | RecurrenceCadenceTest, RecurringExpenseDeviceTest, manual notification check |
@@ -36,3 +36,14 @@ Save JVM and device results from `app/build/reports/tests/testDebugUnitTest/` an
 Record any failed and skipped tests separately. Use a OnePlus or another modern phone for the Android notification and file-picker surfaces. Keep real biometric or device credential input on the test phone.
 
 Exercise the manual checks for actual notification delivery, fingerprint or screen-lock fallback, TalkBack and compact layouts, an external file round trip, and supported Android version upgrades. The isolated device suite does not require a production database. Verify an in-place release upgrade by checking the package ID, version code, installed signing certificate, app startup and access to existing data.
+
+## Indexed Analytics measurements
+
+The Android 15 (API 35) x86_64 emulator ran with 2,560 MiB of guest RAM. The isolated debug build queried a 90-day period in SQLite histories containing 10,000 and 50,000 synthetic transactions. Each row below reports 20 samples after three warmups. Query time includes Room and decimal aggregation. First draw measures the interval from assigning chart state on the main thread to the first Compose draw callback.
+
+| History size | Query P50 | Query P95 | First draw P50 | First draw P95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 169.30 ms | 751.21 ms | 120.93 ms | 460.91 ms |
+| 50,000 | 182.69 ms | 275.62 ms | 84.13 ms | 137.48 ms |
+
+Run `IndexedAnalyticsDeviceTest` from the isolated device suite to reproduce these measurements. The two indexed Analytics tests and five migration and recurrence tests passed on this emulator. The migration checks cover Room schemas 2, 3, and 4 through schema 6. The latency numbers describe this emulator run and will vary with the host and device.

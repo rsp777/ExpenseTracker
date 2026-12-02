@@ -40,12 +40,43 @@ fun calculateSpendingAnalytics(
     range: AnalyticsRange,
     today: LocalDate
 ): SpendingAnalytics {
-    val start = range.startDate(today)
-    val dayCount = ChronoUnit.DAYS.between(start, today).toInt() + 1
-    val included = expenses.filter { it.date in start..today && it.amount.isFinite() && it.amount > 0 }
+    return calculateSpendingAnalytics(expenses, AnalyticsDates(range.startDate(today), today))
+}
 
-    val amountsByDay = included.groupingBy { it.date }.fold(BigDecimal.ZERO) { total, expense ->
-        total + BigDecimal.valueOf(expense.amount)
+data class AnalyticsDates(val start: LocalDate, val end: LocalDate) {
+    init {
+        require(start <= end)
+    }
+}
+
+fun calculateSpendingAnalytics(expenses: List<Expense>, dates: AnalyticsDates): SpendingAnalytics {
+    val amounts = expenses.asSequence()
+        .filter { it.date in dates.start..dates.end && it.amount.isFinite() && it.amount > 0 }
+        .map { expense ->
+            AnalyticsAmount(
+                date = expense.date,
+                categoryId = expense.category.id.uppercase(Locale.ROOT),
+                category = expense.category,
+                total = BigDecimal.valueOf(expense.amount),
+                latestId = expense.id
+            )
+        }.toList()
+    return summarizeSpending(dates, amounts)
+}
+
+internal data class AnalyticsAmount(
+    val date: LocalDate,
+    val categoryId: String,
+    val category: ExpenseCategory,
+    val total: BigDecimal,
+    val latestId: Long
+)
+
+internal fun summarizeSpending(dates: AnalyticsDates, amounts: List<AnalyticsAmount>): SpendingAnalytics {
+    val (start, end) = dates
+    val dayCount = ChronoUnit.DAYS.between(start, end).toInt() + 1
+    val amountsByDay = amounts.groupingBy { it.date }.fold(BigDecimal.ZERO) { total, amount ->
+        total + amount.total
     }
     val days = List(dayCount) { index ->
         val day = start.plusDays(index.toLong())
@@ -54,11 +85,17 @@ fun calculateSpendingAnalytics(
     val months = days.groupingBy { YearMonth.from(it.period) }
         .fold(BigDecimal.ZERO) { total, day -> total + day.amount }
         .map { (month, amount) -> SpendingPoint(month, amount) }
-    val categories = included.groupBy { it.category.id.uppercase(Locale.ROOT) }
-        .map { (_, entries) ->
-            val latest = entries.maxWith(compareBy<Expense> { it.date }.thenBy { it.id })
-            val amount = entries.fold(BigDecimal.ZERO) { total, expense -> total + BigDecimal.valueOf(expense.amount) }
-            CategorySpending(latest.category, amount)
+    val latestByCategory = amounts.groupingBy { it.categoryId }.reduce { _, latest, candidate ->
+        if (candidate.date > latest.date || (candidate.date == latest.date && candidate.latestId > latest.latestId)) {
+            candidate
+        } else {
+            latest
+        }
+    }
+    val categories = amounts.groupingBy { it.categoryId }.fold(BigDecimal.ZERO) { total, amount ->
+        total + amount.total
+    }.map { (categoryId, total) ->
+        CategorySpending(latestByCategory.getValue(categoryId).category, total)
         }.sortedWith(compareByDescending<CategorySpending> { it.amount }.thenBy { it.category.displayName })
     val total = amountsByDay.values.fold(BigDecimal.ZERO, BigDecimal::add)
     return SpendingAnalytics(

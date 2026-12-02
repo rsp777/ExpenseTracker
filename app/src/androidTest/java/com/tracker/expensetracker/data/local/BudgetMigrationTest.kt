@@ -77,6 +77,7 @@ class BudgetMigrationTest {
                     ExpenseDatabase.MIGRATION_2_3,
                     ExpenseDatabase.MIGRATION_3_4,
                     ExpenseDatabase.MIGRATION_4_5,
+                    ExpenseDatabase.MIGRATION_5_6,
                 )
                 .build()
             try {
@@ -85,6 +86,7 @@ class BudgetMigrationTest {
                 assertEquals(12.0, expense.amount, 0.0)
                 assertEquals(day, expense.date)
                 assertEquals("Original notes", expense.notes)
+                assertEquals("TRAVEL", expense.analyticsCategoryId)
                 assertEquals(version >= 3, db.categoryDao().getCategoryById("TRAVEL")?.isArchived)
                 assertTrue(db.recurringExpenseDao().observeSchedules().first().isEmpty())
 

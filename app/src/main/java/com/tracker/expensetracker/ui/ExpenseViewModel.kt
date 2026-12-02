@@ -47,10 +47,15 @@ class ExpenseViewModel(
         override suspend fun setThemeMode(mode: ThemeMode) {
             _mode.value = mode
         }
-    }
+    },
+    private val currentDate: () -> LocalDate = { LocalDate.now() }
 ) : ViewModel() {
 
     private val _transactionFilters = MutableStateFlow(TransactionFilters())
+    private val calendarDate = MutableStateFlow(currentDate())
+
+    // A new local date invalidates the selected relative filters.
+    private val filtersFlow = combine(_transactionFilters, calendarDate) { filters, _ -> filters }
     private val _sheetState = MutableStateFlow<Pair<Boolean, Expense?>>(Pair(false, null))
     private var isSavingExpense = false
     private val _isCurrencyDialogVisible = MutableStateFlow(false)
@@ -94,7 +99,7 @@ class ExpenseViewModel(
     val uiState: StateFlow<ExpenseUiState> = combine(
         dataFlow,
         themeFlow,
-        _transactionFilters,
+        filtersFlow,
         dialogsFlow,
         _userMessage
     ) { data, themePair, filters, dialogs, message ->
@@ -125,6 +130,10 @@ class ExpenseViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ExpenseUiState()
     )
+
+    fun refreshDate() {
+        calendarDate.value = currentDate()
+    }
 
     fun onSearchQueryChanged(query: String) {
         _transactionFilters.update { it.copy(query = query) }
@@ -335,7 +344,7 @@ class ExpenseViewModel(
     }
 
     private fun applyFilters(expenses: List<Expense>, filters: TransactionFilters): List<Expense> {
-        val today = LocalDate.now()
+        val today = currentDate()
         val dateRange = when (filters.dateFilter) {
             ExpenseFilter.ALL -> null
             ExpenseFilter.TODAY -> today..today
