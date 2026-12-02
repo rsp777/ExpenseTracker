@@ -12,14 +12,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +39,9 @@ import com.tracker.expensetracker.domain.model.RecurrenceCadence
 import com.tracker.expensetracker.domain.model.RecurringExpense
 import com.tracker.expensetracker.domain.model.RecurringExpenseDetails
 import com.tracker.expensetracker.ui.components.AddEditExpenseSheet
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -40,6 +49,7 @@ import java.time.format.FormatStyle
 internal fun RecurringExpensesScreen(viewModel: RecurringExpensesViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val controls = state.interaction
+    val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     var pendingCancellation by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LazyColumn(
@@ -65,6 +75,29 @@ internal fun RecurringExpensesScreen(viewModel: RecurringExpensesViewModel, modi
         }
         if (state.schedules.isEmpty()) {
             item { Text(stringResource(R.string.recurring_empty)) }
+        } else {
+            item {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.recurring_upcoming), style = MaterialTheme.typography.titleMedium)
+                        if (state.upcoming.isEmpty()) {
+                            Text(stringResource(R.string.recurring_no_upcoming))
+                        }
+                        state.upcoming.forEach { occurrence ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(occurrence.title)
+                                    Text(occurrence.date.format(dateFormat), style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text(state.currency.format(occurrence.amount))
+                            }
+                        }
+                    }
+                }
+            }
         }
         items(state.schedules, key = { it.id }) { schedule ->
             OutlinedCard(Modifier.fillMaxWidth()) {
@@ -92,13 +125,14 @@ internal fun RecurringExpensesScreen(viewModel: RecurringExpensesViewModel, modi
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    if (schedule.paused) {
-                        Text(stringResource(R.string.recurring_paused), style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(stringResource(
-                            R.string.recurring_next_date,
-                            schedule.nextDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                        ))
+                    val status = when {
+                        schedule.isComplete -> stringResource(R.string.recurring_complete)
+                        schedule.paused -> stringResource(R.string.recurring_paused)
+                        else -> stringResource(R.string.recurring_next_date, schedule.nextDate.format(dateFormat))
+                    }
+                    Text(status, style = MaterialTheme.typography.bodyMedium)
+                    schedule.details.endDate?.let { endDate ->
+                        Text(stringResource(R.string.recurring_end_date_value, endDate.format(dateFormat)))
                     }
                     Row(
                         Modifier.fillMaxWidth(),
@@ -107,11 +141,13 @@ internal fun RecurringExpensesScreen(viewModel: RecurringExpensesViewModel, modi
                         TextButton(enabled = !controls.busy, onClick = { viewModel.openEditor(schedule) }) {
                             Text(stringResource(R.string.recurring_edit))
                         }
-                        TextButton(
-                            enabled = !controls.busy,
-                            onClick = { viewModel.setPaused(schedule.id, !schedule.paused) },
-                        ) {
-                            Text(stringResource(if (schedule.paused) R.string.recurring_resume else R.string.recurring_pause))
+                        if (!schedule.isComplete) {
+                            TextButton(
+                                enabled = !controls.busy,
+                                onClick = { viewModel.setPaused(schedule.id, !schedule.paused) },
+                            ) {
+                                Text(stringResource(if (schedule.paused) R.string.recurring_resume else R.string.recurring_pause))
+                            }
                         }
                         TextButton(enabled = !controls.busy, onClick = { pendingCancellation = schedule.id }) {
                             Text(stringResource(R.string.recurring_cancel_schedule))
@@ -164,6 +200,7 @@ private fun RecurringExpenseSheet(
     val previous = schedule?.details
     val editing = schedule != null
     var cadence by rememberSaveable(schedule?.id) { mutableStateOf(previous?.cadence ?: RecurrenceCadence.MONTHLY) }
+    var endDate by rememberSaveable(schedule?.id) { mutableStateOf(previous?.endDate) }
     AddEditExpenseSheet(
         expenseToEdit = schedule?.let {
             Expense(
@@ -184,7 +221,7 @@ private fun RecurringExpenseSheet(
         actionLabel = stringResource(if (editing) R.string.recurring_save_changes else R.string.recurring_add_action),
         dateLabel = stringResource(R.string.recurring_start_date),
         isSaving = state.interaction.busy,
-        additionalFields = {
+        additionalFields = { startDate ->
             Text(stringResource(R.string.recurring_frequency), style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(RecurrenceCadence.entries) { option ->
@@ -195,14 +232,69 @@ private fun RecurringExpenseSheet(
                     )
                 }
             }
+            RecurringEndDateFields(startDate, endDate) { endDate = it }
             state.interaction.message?.let {
                 Text(stringResource(it), color = MaterialTheme.colorScheme.error)
             }
         },
         onSave = { title, amount, category, date, notes ->
-            onSave(RecurringExpenseDetails(title, amount, category, date, notes, cadence))
+            onSave(RecurringExpenseDetails(title, amount, category, date, notes, cadence, endDate))
         },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecurringEndDateFields(
+    startDate: LocalDate,
+    endDate: LocalDate?,
+    onChange: (LocalDate?) -> Unit,
+) {
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    TextButton(onClick = { pickingDate = true }) {
+        Text(
+            if (endDate == null) stringResource(R.string.recurring_end_date_set)
+            else stringResource(R.string.recurring_end_date_value, endDate.format(dateFormat))
+        )
+    }
+    if (endDate != null) {
+        Text(stringResource(R.string.recurring_end_date_inclusive), style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { onChange(null) }) {
+            Text(stringResource(R.string.recurring_end_date_clear))
+        }
+    }
+
+    if (pickingDate) {
+        val earliest = startDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val initial = maxOf(startDate, endDate ?: startDate)
+        val selectableDates = remember(earliest) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= earliest
+                override fun isSelectableYear(year: Int): Boolean = year >= startDate.year
+            }
+        }
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = selectableDates,
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    picker.selectedDateMillis?.let { selected ->
+                        onChange(Instant.ofEpochMilli(selected).atOffset(ZoneOffset.UTC).toLocalDate())
+                    }
+                    pickingDate = false
+                }, enabled = picker.selectedDateMillis != null) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickingDate = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        ) { DatePicker(state = picker) }
+    }
 }
 
 private fun categoryName(schedule: RecurringExpense, state: RecurringExpensesUiState): String =

@@ -16,7 +16,15 @@ interface RecurringExpenseDao {
     @Query("SELECT * FROM recurring_expenses WHERE id = :id")
     suspend fun find(id: Long): RecurringExpenseEntity?
 
-    @Query("SELECT * FROM recurring_expenses WHERE paused = 0 AND nextDate <= :today ORDER BY nextDate, id LIMIT 1")
+    @Query(
+        """
+        SELECT * FROM recurring_expenses
+        WHERE paused = 0 AND nextDate <= :today
+          AND (endDate IS NULL OR nextDate <= endDate)
+        ORDER BY nextDate, id
+        LIMIT 1
+        """
+    )
     suspend fun findDue(today: LocalDate): RecurringExpenseEntity?
 
     @Insert
