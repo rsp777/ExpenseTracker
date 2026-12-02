@@ -86,7 +86,10 @@ internal object BackupCodec {
             CategoryEntity.fromDomainModel(categoryFromJson(it))
         }
         val budgets = json.getJSONArray("budgets").mapObjects {
-            BudgetEntity(it.nonBlank("scopeId"), it.positiveAmount())
+            val scopeId = it.string("scopeId")
+            // The overall budget is stored with an empty scope ID.
+            require(scopeId.isEmpty() || scopeId.isNotBlank())
+            BudgetEntity(scopeId, it.positiveAmount())
         }
         require(expenses.map { it.id }.distinct().size == expenses.size)
         require(categories.map { normalizedId(it.id) }.distinct().size == categories.size)

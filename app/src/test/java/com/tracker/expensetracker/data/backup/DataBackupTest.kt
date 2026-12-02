@@ -43,12 +43,12 @@ class DataBackupTest {
     fun restoreKeepsLocalConflictsAndOnlyAddsMissingCopies() {
         val localCategory = CategoryEntity("COFFEE", "Local label", 0xFF000000)
         val remoteCategory = localCategory.copy(id = "coffee", displayName = "Backup label")
-        val localBudget = BudgetEntity("COFFEE", 100.0)
-        val local = BackupSnapshot(listOf(coffee), listOf(localCategory), listOf(localBudget), settings)
+        val localBudgets = listOf(BudgetEntity("", 400.0), BudgetEntity("COFFEE", 100.0))
+        val local = BackupSnapshot(listOf(coffee), listOf(localCategory), localBudgets, settings)
         val backup = BackupSnapshot(
             expenses = listOf(coffee.copy(id = 8), coffee.copy(id = 9), coffee.copy(title = "Lunch")),
             categories = listOf(remoteCategory),
-            budgets = listOf(BudgetEntity("coffee", 250.0), BudgetEntity("FOOD", 200.0)),
+            budgets = listOf(BudgetEntity("", 600.0), BudgetEntity("coffee", 250.0), BudgetEntity("FOOD", 200.0)),
             preferences = settings,
         )
 
@@ -59,6 +59,35 @@ class DataBackupTest {
         assertEquals(listOf(BudgetEntity("FOOD", 200.0)), plan.budgets)
         val after = local.copy(expenses = local.expenses + plan.expenses, budgets = local.budgets + plan.budgets)
         assertEquals(RestorePlan(emptyList(), emptyList(), emptyList()), planRestore(after, backup))
+    }
+
+    @Test
+    fun encryptedBackupRoundTripsOverallAndCategoryBudgets() {
+        val snapshot = BackupSnapshot(
+            expenses = listOf(coffee),
+            categories = emptyList(),
+            budgets = listOf(BudgetEntity("", 250.0), BudgetEntity("FOOD", 100.0)),
+            preferences = settings,
+        )
+        val password = "sample Passphrase 123".toCharArray()
+
+        val document = BackupCodec.encode(snapshot, password)
+
+        assertEquals(snapshot, BackupCodec.decode(document, password))
+    }
+
+    @Test
+    fun encryptedBackupRejectsWhitespaceOnlyBudgetScope() {
+        val snapshot = BackupSnapshot(
+            expenses = emptyList(),
+            categories = emptyList(),
+            budgets = listOf(BudgetEntity(" ", 250.0)),
+            preferences = settings,
+        )
+        val password = "sample Passphrase 123".toCharArray()
+        val document = BackupCodec.encode(snapshot, password)
+
+        assertThrows(InvalidBackupException::class.java) { BackupCodec.decode(document, password) }
     }
 
     @Test

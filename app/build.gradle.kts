@@ -108,6 +108,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation(libs.json.java)
 
     // Android / UI Testing
     androidTestImplementation(platform(libs.androidx.compose.bom))
