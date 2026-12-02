@@ -52,10 +52,10 @@ class ExpenseViewModel(
 ) : ViewModel() {
 
     private val _transactionFilters = MutableStateFlow(TransactionFilters())
-    private val dateOnResume = MutableStateFlow(currentDate())
+    private val calendarDate = MutableStateFlow(currentDate())
 
-    // Reapply the selected filters after resuming on a different local date.
-    private val filtersFlow = combine(_transactionFilters, dateOnResume) { filters, _ -> filters }
+    // A new local date invalidates the selected relative filters.
+    private val filtersFlow = combine(_transactionFilters, calendarDate) { filters, _ -> filters }
     private val _sheetState = MutableStateFlow<Pair<Boolean, Expense?>>(Pair(false, null))
     private var isSavingExpense = false
     private val _isCurrencyDialogVisible = MutableStateFlow(false)
@@ -132,7 +132,7 @@ class ExpenseViewModel(
     )
 
     fun refreshDate() {
-        dateOnResume.value = currentDate()
+        calendarDate.value = currentDate()
     }
 
     fun onSearchQueryChanged(query: String) {
