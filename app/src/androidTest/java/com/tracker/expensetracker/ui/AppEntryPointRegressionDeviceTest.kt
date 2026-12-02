@@ -3,6 +3,7 @@ package com.tracker.expensetracker.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -10,7 +11,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -45,8 +47,13 @@ class AppEntryPointRegressionDeviceTest {
     fun encryptedBackupCreationOpensDocumentPickerAfterPassphraseConfirmation() {
         openBackupControls()
         app.onNodeWithText("Create encrypted backup").performClick()
-        app.onNodeWithText("Backup passphrase").performTextInput("Synthetic regression phrase 2026")
-        app.onNodeWithText("Confirm passphrase").performTextInput("Synthetic regression phrase 2026")
+        val passphrase = AnnotatedString("Synthetic regression phrase 2026")
+        app.onNodeWithText("Backup passphrase").performSemanticsAction(SemanticsActions.SetText) { setText ->
+            assertTrue(setText(passphrase))
+        }
+        app.onNodeWithText("Confirm passphrase").performSemanticsAction(SemanticsActions.SetText) { setText ->
+            assertTrue(setText(passphrase))
+        }
         app.onNodeWithText("Choose save location").performClick()
         cancelDocumentPicker()
     }
@@ -92,9 +99,18 @@ class AppEntryPointRegressionDeviceTest {
     }
 
     private fun cancelDocumentPicker() {
+        val picker = By.pkg(DOCUMENT_PROVIDER)
         assertTrue("Android should show the document picker.",
-            device.wait(Until.hasObject(By.pkg(DOCUMENT_PROVIDER)), WAIT_FOR_SYSTEM_UI_MS))
-        device.pressBack()
+            device.wait(Until.hasObject(picker), WAIT_FOR_SYSTEM_UI_MS))
+
+        device.executeShellCommand("input keyevent KEYCODE_BACK")
+        assertTrue("The document picker should close after one Back press.",
+            device.wait(Until.gone(picker), WAIT_FOR_SYSTEM_UI_MS))
+
+        val appPackage = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+        val backupControl = By.pkg(appPackage).text("Share transactions as CSV")
+        assertTrue("The backup controls should reappear after the picker closes.",
+            device.wait(Until.hasObject(backupControl), WAIT_FOR_SYSTEM_UI_MS))
         app.onNodeWithText("Share transactions as CSV").assertIsDisplayed()
     }
 
