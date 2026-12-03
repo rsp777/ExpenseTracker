@@ -49,6 +49,8 @@ See the [release regression suite](REGRESSION_SUITE.md) for Android device check
 
 ### Release artifacts
 
+Download `ExpenseTracker-vX.Y.Z.apk` from the **Assets** section of its GitHub release. The release workflow builds and verifies the signed APK before publishing it. [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases)
+
 On the release revision, run the unit tests and build the release APK and Android App Bundle.
 
 ```powershell
