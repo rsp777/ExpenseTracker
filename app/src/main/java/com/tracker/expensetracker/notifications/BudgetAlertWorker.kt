@@ -42,7 +42,7 @@ class BudgetAlertWorker(context: Context, params: WorkerParameters) : CoroutineW
             if (limits.isEmpty()) return Result.success()
             val expenses = app.container.expenseRepository
                 .getExpensesByDateRange(month.atDay(1), month.atEndOfMonth()).first()
-            calculateBudgetProgress(month, limits, expenses, settings.thresholds.value)
+            calculateBudgetProgress(month, limits, expenses, settings.currentThresholds())
                 .filter { it.alertLevel != null }
         } catch (_: SQLiteException) {
             return if (runAttemptCount < 3) Result.retry() else Result.failure()

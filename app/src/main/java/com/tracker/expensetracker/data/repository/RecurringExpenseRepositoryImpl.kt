@@ -43,7 +43,7 @@ class RecurringExpenseRepositoryImpl(private val database: ExpenseDatabase) : Re
                 paused = previous?.paused ?: false,
                 endDate = details.endDate,
             )
-            if (previous == null) schedules.insert(row) else schedules.update(row)
+            if (previous == null) schedules.insert(row) else schedules.update(row.copy(backupId = previous.backupId))
             true
         }
 

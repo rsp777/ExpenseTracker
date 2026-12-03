@@ -12,6 +12,8 @@ import com.tracker.expensetracker.R
 import com.tracker.expensetracker.data.backup.BackupTooLargeException
 import com.tracker.expensetracker.data.backup.DataBackupRepository
 import com.tracker.expensetracker.data.backup.InvalidBackupException
+import com.tracker.expensetracker.data.backup.PreparedRestore
+import com.tracker.expensetracker.data.backup.RestorePreview
 import com.tracker.expensetracker.data.backup.UnsupportedBackupVersionException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ data class DataBackupUiState(
     @param:StringRes val message: Int? = null,
     val restored: DataBackupRepository.RestoreResult? = null,
     val shareDocument: BackupShareDocument? = null,
+    val restorePreview: RestorePreview? = null,
+    val restoreNeedsReview: Boolean = false,
 )
 
 data class BackupShareDocument(val uri: Uri, val mimeType: String)
@@ -35,6 +39,7 @@ class DataBackupViewModel(private val repository: DataBackupRepository) : ViewMo
 
     // Keep the passphrase across rotation while the picker is open, never in saved state.
     private var pendingPassphrase: CharArray? = null
+    private var preparedRestore: PreparedRestore? = null
 
     fun prepareBackup(passphrase: String) {
         pendingPassphrase?.fill('\u0000')
@@ -75,11 +80,32 @@ class DataBackupViewModel(private val repository: DataBackupRepository) : ViewMo
         }
     }
 
-    fun restore(source: Uri, passphrase: String) {
+    fun previewRestore(source: Uri, passphrase: String) {
         val password = passphrase.toCharArray()
         perform(password) {
-            DataBackupUiState(restored = repository.restoreBackup(source, password))
+            val prepared = repository.prepareRestore(source, password)
+            preparedRestore = prepared
+            DataBackupUiState(restorePreview = prepared.preview)
         }
+    }
+
+    internal fun confirmRestore(mode: DataBackupRepository.RestoreMode) {
+        val prepared = preparedRestore ?: return
+        preparedRestore = null
+        perform {
+            when (val outcome = repository.restoreBackup(prepared, mode)) {
+                is DataBackupRepository.RestoreOutcome.Applied -> DataBackupUiState(restored = outcome.result)
+                is DataBackupRepository.RestoreOutcome.ReviewAgain -> {
+                    preparedRestore = outcome.prepared
+                    DataBackupUiState(restorePreview = outcome.prepared.preview, restoreNeedsReview = true)
+                }
+            }
+        }
+    }
+
+    fun dismissRestorePreview() {
+        preparedRestore = null
+        _state.update { it.copy(restorePreview = null) }
     }
 
     fun showMessage(@StringRes message: Int) {
@@ -97,6 +123,7 @@ class DataBackupViewModel(private val repository: DataBackupRepository) : ViewMo
     override fun onCleared() {
         pendingPassphrase?.fill('\u0000')
         pendingPassphrase = null
+        preparedRestore = null
     }
 
     private fun perform(

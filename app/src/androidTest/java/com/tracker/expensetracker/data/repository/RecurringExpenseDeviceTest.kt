@@ -3,6 +3,7 @@ package com.tracker.expensetracker.data.repository
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracker.expensetracker.data.local.ExpenseDatabase
@@ -160,6 +161,7 @@ class RecurringExpenseDeviceTest {
                 opening.categoryDao().insertCategory(category)
                 opening.budgetDao().upsert(BudgetEntity("QA_TEST", 100.0))
                 val legacySchema = opening.openHelper.writableDatabase
+                legacySchema.execSQL("DROP TABLE portable_settings")
                 legacySchema.execSQL("DROP TABLE recurring_occurrences")
                 legacySchema.execSQL("DROP TABLE recurring_expenses")
                 legacySchema.execSQL("ALTER TABLE expenses RENAME TO current_expenses")
@@ -189,6 +191,7 @@ class RecurringExpenseDeviceTest {
                     ExpenseDatabase.MIGRATION_5_6,
                     ExpenseDatabase.MIGRATION_6_7,
                     ExpenseDatabase.MIGRATION_7_8,
+                    ExpenseDatabase.MIGRATION_8_9,
                 )
                 .build()
             try {
@@ -227,6 +230,7 @@ class RecurringExpenseDeviceTest {
             try {
                 opening.recurringExpenseDao().insert(existing)
                 val legacy = opening.openHelper.writableDatabase
+                legacy.execSQL("DROP TABLE portable_settings")
                 legacy.execSQL("DROP TABLE recurring_occurrences")
                 legacy.execSQL("ALTER TABLE recurring_expenses RENAME TO current_recurring")
                 legacy.execSQL("DROP INDEX index_recurring_expenses_paused_nextDate")
@@ -244,10 +248,12 @@ class RecurringExpenseDeviceTest {
                 opening.close()
             }
             val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_6_7, ExpenseDatabase.MIGRATION_7_8)
+                .addMigrations(ExpenseDatabase.MIGRATION_6_7, ExpenseDatabase.MIGRATION_7_8, ExpenseDatabase.MIGRATION_8_9)
                 .build()
             try {
-                assertEquals(existing, migrated.recurringExpenseDao().find(existing.id))
+                val restored = checkNotNull(migrated.recurringExpenseDao().find(existing.id))
+                assertEquals(existing.copy(backupId = restored.backupId), restored)
+                assertTrue(restored.backupId.matches(Regex("[0-9a-f]{32}")))
                 val repository = RecurringExpenseRepositoryImpl(migrated)
                 assertTrue(repository.setPaused(existing.id, false, existing.nextDate))
                 assertEquals(1, repository.postDueExpenses(existing.nextDate))
@@ -338,20 +344,27 @@ class RecurringExpenseDeviceTest {
                 val repository = RecurringExpenseRepositoryImpl(opening)
                 assertTrue(repository.save(null, template, firstDate))
                 assertEquals(1, repository.postDueExpenses(firstDate))
+                val original = repository.observeSchedules().first().single()
                 val sqlite = opening.openHelper.writableDatabase
+                sqlite.execSQL("DROP TABLE portable_settings")
                 sqlite.execSQL("DROP TABLE recurring_occurrences")
+                sqlite.removeBackupIdentity()
                 sqlite.version = 7
-                repository.observeSchedules().first().single()
+                original
             } finally {
                 opening.close()
             }
 
             val migrated = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
-                .addMigrations(ExpenseDatabase.MIGRATION_7_8)
+                .addMigrations(ExpenseDatabase.MIGRATION_7_8, ExpenseDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val repository = RecurringExpenseRepositoryImpl(migrated)
                 assertEquals(schedule, repository.observeSchedules().first().single())
+                val backupId = checkNotNull(migrated.recurringExpenseDao().find(schedule.id)).backupId
+                assertTrue(backupId.matches(Regex("[0-9a-f]{32}")))
+                assertTrue(repository.save(schedule.id, template.copy(title = "Edited schedule"), firstDate))
+                assertEquals(backupId, migrated.recurringExpenseDao().find(schedule.id)?.backupId)
                 assertEquals(-1L, migrated.recurringExpenseDao().claimOccurrence(
                     RecurringOccurrenceEntity(schedule.id, firstDate),
                 ))
@@ -365,6 +378,21 @@ class RecurringExpenseDeviceTest {
             context.deleteDatabase(name)
         }
         Unit
+    }
+
+    private fun SupportSQLiteDatabase.removeBackupIdentity() {
+        execSQL("ALTER TABLE recurring_expenses RENAME TO current_recurring")
+        execSQL("DROP INDEX index_recurring_expenses_paused_nextDate")
+        ExpenseDatabase.MIGRATION_4_5.migrate(this)
+        ExpenseDatabase.MIGRATION_6_7.migrate(this)
+        execSQL(
+            """
+            INSERT INTO recurring_expenses
+            SELECT id, title, amount, category, startDate, notes, cadence, nextDate, lastPostedDate, paused, endDate
+            FROM current_recurring
+            """.trimIndent()
+        )
+        execSQL("DROP TABLE current_recurring")
     }
 
     private suspend fun withDatabase(
