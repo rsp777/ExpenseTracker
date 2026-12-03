@@ -46,8 +46,8 @@ jobs:
           name: test-results
           path: app/build/reports/tests/testDebugUnitTest/
 
-  auto-tag:
-    name: Automatic Release Tagging
+  publish-release:
+    name: Publish Signed Release APK
     needs: quality-gate
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -59,35 +59,123 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Version from build.gradle.kts
-        id: get_version
-        run: |
-          VERSION=$(grep 'val baseVersionName = ' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          if [ -z "$VERSION" ]; then
-            VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          fi
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-          echo "Detected version: $VERSION"
-
-      - name: Check and Create Tag
+      - name: Check Release Version
+        id: release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: v${{ steps.get_version.outputs.VERSION }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
-            echo "Tag $TAG_NAME already exists. Skipping tag creation."
-          else
-            echo "Creating new release tag: $TAG_NAME"
+          version=$(sed -nE 's/^[[:space:]]*val baseVersionName = "([0-9]+\.[0-9]+\.[0-9]+)"[[:space:]]*$/\1/p' app/build.gradle.kts)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not read the release version from app/build.gradle.kts"
+            exit 1
+          fi
+
+          tag="v$version"
+          apk="ExpenseTracker-$tag.apk"
+          if tagged_commit=$(git rev-parse --verify -q "refs/tags/$tag^{}") && [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+            echo "$tag already belongs to another commit. Bump baseVersionName to publish a new release."
+            exit 0
+          fi
+          if release=$(gh release view "$tag" --json assets,isDraft 2>/dev/null) &&
+            jq -e --arg apk "$apk" '(.isDraft | not) and any(.assets[]; .name == $apk)' <<< "$release" >/dev/null; then
+            echo "$tag already includes $apk."
+            exit 0
+          fi
+
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "apk=$apk"
+            echo "publish=true"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Assemble Release APK
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Sign and Verify Release APK
+        if: steps.release.outputs.publish == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          APK_NAME: ${{ steps.release.outputs.apk }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          : "${RELEASE_KEYSTORE_BASE64:?Configure the RELEASE_KEYSTORE_BASE64 Actions secret}"
+          : "${RELEASE_KEYSTORE_PASSWORD:?Configure the RELEASE_KEYSTORE_PASSWORD Actions secret}"
+          : "${RELEASE_KEY_ALIAS:?Configure the RELEASE_KEY_ALIAS Actions secret}"
+          : "${RELEASE_KEY_PASSWORD:?Configure the RELEASE_KEY_PASSWORD Actions secret}"
+          : "${RELEASE_CERT_SHA256:?Configure the RELEASE_CERT_SHA256 Actions variable}"
+
+          apk_dir=app/build/outputs/apk/release
+          unsigned_apk=$(jq -er --arg version "$RELEASE_VERSION" '
+            select(.applicationId == "com.tracker.expensetracker" and .variantName == "release")
+            | .elements
+            | select(length == 1 and .[0].versionName == $version)
+            | .[0].outputFile
+          ' "$apk_dir/output-metadata.json")
+          apksigner=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          if [[ ! -x "$apksigner" ]]; then
+            echo "::error::Android SDK build-tools apksigner is unavailable"
+            exit 1
+          fi
+
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/release-keystore.XXXXXX")
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          unset RELEASE_KEYSTORE_BASE64
+
+          apk="$RUNNER_TEMP/$APK_NAME"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$RELEASE_KEY_ALIAS" \
+            --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+            --out "$apk" "$apk_dir/$unsigned_apk"
+
+          certificate=$("$apksigner" verify --print-certs "$apk")
+          digest=$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<< "$certificate")
+          expected_digest=$(tr -d ':' <<< "$RELEASE_CERT_SHA256")
+          if [[ "${digest,,}" != "${expected_digest,,}" ]] ||
+            grep -qi '^Signer #[0-9][0-9]* certificate DN:.*CN=Android Debug' <<< "$certificate"; then
+            echo "::error::APK must use the configured distribution certificate"
+            exit 1
+          fi
+
+      - name: Publish GitHub Release with APK
+        if: steps.release.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.release.outputs.tag }}
+          APK_NAME: ${{ steps.release.outputs.apk }}
+        run: |
+          if ! git rev-parse --verify -q "refs/tags/$TAG_NAME" >/dev/null; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "$TAG_NAME" -m "Release $TAG_NAME"
-            git push origin "$TAG_NAME"
+            git tag -a "$TAG_NAME" -m "Release $TAG_NAME" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG_NAME"
+          fi
 
-            # Create GitHub Release with auto-generated changelog
-            gh release create "$TAG_NAME" \
-              --title "$TAG_NAME" \
-              --generate-notes
-            echo "Successfully created release and tag $TAG_NAME."
+          apk="$RUNNER_TEMP/$APK_NAME"
+          if release=$(gh release view "$TAG_NAME" --json assets,isDraft 2>/dev/null); then
+            if ! jq -e --arg apk "$APK_NAME" 'any(.assets[]; .name == $apk)' <<< "$release" >/dev/null; then
+              gh release upload "$TAG_NAME" "$apk"
+            fi
+            if jq -e '.isDraft' <<< "$release" >/dev/null; then
+              gh release edit "$TAG_NAME" --draft=false
+            fi
+          else
+            gh release create "$TAG_NAME" "$apk" --verify-tag --title "$TAG_NAME" --generate-notes
           fi

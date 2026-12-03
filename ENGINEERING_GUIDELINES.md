@@ -31,24 +31,58 @@ This document establishes the architectural principles, coding conventions, Git 
 ---
 
 ## 3. Git Workflow & Branching
-- **Primary Branches**:
-  - `dev`: Active integration branch where features and fixes are staged.
-  - `main`: Production-ready release branch.
-- **Commit Convention (Conventional Commits)**:
-  - `feat: <description>` (New user-facing capability)
-  - `fix: <description>` (Bug fix or UI correction)
-  - `perf: <description>` (Performance optimization)
-  - `refactor: <description>` (Code restructuration without behavior change)
-  - `chore(release): bump version to X.Y.Z (versionCode N)` (Release milestone)
-  - `ci: <description>` (GitHub Actions workflow adjustments)
-  - `docs: <description>` (Documentation updates)
-- **Merge & Push Protocol (Approval Gateway Rule)**:
-  1. Commit and push changes to `dev`.
-  2. Verify build and tests pass: `./gradlew testDebugUnitTest`.
-  3. **STRICT APPROVAL REQUIREMENT**: Merging `dev` into `main` and pushing to `main` is **STRICTLY PROHIBITED** without explicit approval from the user.
-  4. Once explicit user approval is granted:
-     - Merge `dev` into `main` using non-fast-forward merge (`git merge dev --no-edit`).
-     - Push `main` to `origin/main`.
+
+### Primary branches
+
+- `dev` is the integration branch for features and fixes.
+- `main` is the production release branch.
+
+### Required GitHub issue metadata
+
+Complete this checklist for every GitHub issue. Enter the planning fields on the issue's project item in the [Expense Tracker Kanban board](https://github.com/users/rsp777/projects/9/views/2).
+
+| Field | What to Enter |
+| --- | --- |
+| **Priority** | Select the issue's priority using the board's priority scale. |
+| **Start Date** | Enter the planned start date. Update it if the schedule changes. |
+| **Target Date** | Enter the planned completion date and align it with the assigned milestone. |
+| **Effort** | Estimate the work using the board's agreed unit. Update the estimate when the scope changes. |
+| **Labels** | Apply labels that describe the work, such as `enhancement` for a feature or `bug` for a defect. |
+| **Type** | Set the GitHub issue type, such as **Feature**, **Bug**, or **Task**. |
+| **Project** | Add the issue to the **Expense Tracker** project and track it on the Kanban board. |
+| **Milestone** | Assign the planned milestone and review the assignment if the target date changes. |
+| **Relationships** | Link any parent issue, sub-issues, dependencies, duplicates, or related issues. Record **None** in the issue description when there are no relationships. |
+| **Development** | Create and link the dedicated branch before implementation. Link each pull request to its issue as soon as it opens and retain the link through merge and issue closure. |
+
+Configure **Priority** as a single-select project field, **Start Date** and **Target Date** as date fields, and **Effort** as a number field on boards that need those fields.
+
+### Commit convention
+
+Start every issue commit with `[#<issue-number>]<type>:<summary>`. Include additional detail in the commit body when needed.
+
+| Type | Use | Example |
+| --- | --- | --- |
+| `feat` | New user-facing capability | `[#14]feat:Simplify the expense dashboard` |
+| `fix` | Bug fix or UI correction | `[#14]fix:Label the new expense button` |
+| `perf` | Performance improvement | `[#14]perf:Reduce dashboard recomposition` |
+| `refactor` | Code restructuring without behavior changes | `[#14]refactor:Extract the appearance controls` |
+| `chore(release)` | Release version and build number update | `[#14]chore(release):Bump version to 1.1.0 (versionCode 3)` |
+| `ci` | GitHub Actions workflow changes | `[#14]ci:Run the debug quality gate` |
+| `docs` | Documentation updates | `[#14]docs:Record device test results` |
+
+### Pull request issue links
+
+For every pull request, including drafts and release PRs, identify the GitHub issue it addresses before opening it. Start the title with `[#<issue-number>]<issue-description>` and reference the issue in the PR description, for example `Tracks #14`.
+
+Immediately after opening the PR, link it to the issue using GitHub’s **Development** sidebar. Verify that the linked issue appears on the PR and that the PR appears under **Development** on the issue. Use this manual link for PRs targeting `dev`, since GitHub only processes closing keywords on PRs targeting the default branch. [GitHub issue-linking guide](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+
+### Merge and push protocol
+
+1. Create a dedicated branch from `dev` through the issue's **Development** section before implementing the change. Include the issue number in the branch name, as in `dev-feat/14-ui-cleanup`.
+2. Commit locally and run `./gradlew :app:assembleDebug :app:testDebugUnitTest`. On Windows, use `.\gradlew.bat` with the same tasks. Verify the change on a device when appropriate. Ask for user approval before pushing the issue branch.
+3. When the user authorizes a merge into `dev`, open a pull request targeting `dev` and follow the issue-linking requirements above. A direct push to `dev` requires explicit user authorization.
+4. After the build and tests pass and the PR merges into `dev`, post the verification results on the issue, close it as completed, and move it to **Done** on the Kanban board.
+5. After verifying `dev`, ask for explicit approval before merging into or pushing to `main`. Once approved, check out `main`, run `git merge --no-ff dev --no-edit`, and push with `git push origin main`.
 
 ---
 
@@ -70,11 +104,9 @@ This document establishes the architectural principles, coding conventions, Git 
        |---|---|---|
        | `vX.Y.Z` | Feature summary, fixes, performance tuning | Build N (SDK 37) |
        ```
-- **Automated Tagging & GitHub Release Generation (CI Gateway)**:
-  - Workflow `.github/workflows/android-ci.yml` triggers on merge to `main`.
-  - Workflow steps:
-    1. Runs full quality gate (`assembleDebug`, `testDebugUnitTest`).
-    2. Once passed, extracts `versionName` dynamically from `app/build.gradle.kts`.
-    3. Checks if Git tag `v<versionName>` exists.
-    4. If not, automatically creates Git tag `v<versionName>`, pushes to `origin`.
-    5. Executes `gh release create v<versionName> --title "v<versionName>" --generate-notes` to publish an official GitHub Release with grouped changelogs.
+- **Automated Tagging & APK Publishing (CI Gateway)**:
+  1. A push to `main` runs the debug build and unit tests. The release job then uses the version in `app/build.gradle.kts`.
+  2. For a new version, CI builds the release APK, signs it, and verifies the signing certificate before pushing the version tag and publishing the GitHub release. Download `ExpenseTracker-vX.Y.Z.apk` from the release's **Assets** section.
+  3. Rerun the workflow on the same revision to finish an interrupted publication. A push that reuses a version tagged at another commit leaves the existing release intact.
+  4. Configure the Actions secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`. Set the Actions variable `RELEASE_CERT_SHA256` to the distribution certificate's SHA-256 digest. Store the keystore and passwords outside Git. Signing configuration must be present before a new release can publish.
+  5. Keep the distribution signing key consistent across releases so users can install upgrades over existing copies. [Android app signing](https://developer.android.com/studio/publish/app-signing)
