@@ -1,17 +1,17 @@
 # Expense Tracker
 
 [![Latest release](https://img.shields.io/github/v/release/rsp777/ExpenseTracker)](https://github.com/rsp777/ExpenseTracker/releases/latest)
-[![Development version](https://img.shields.io/badge/Dev-v1.3.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
+[![Development version](https://img.shields.io/badge/Dev-v1.4.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-green.svg)](README.md)
 
 Expense Tracker is an offline-first Android app for recording expenses and reviewing spending. It uses Jetpack Compose, Material 3, and Room.
 
-The v1.3.0 release uses Android version code `6`. Builds from `dev` use `1.3.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
+The v1.4.0 release uses Android version code `7`. Builds from `dev` use `1.4.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
 
 ## Architecture & Technology Stack
 - UI Framework: Modern Jetpack Compose with Material 3.
 - Pattern: Unidirectional Data Flow (UDF / MVI / MVVM) with deterministic StateFlow state exposure.
-- Persistence: Room Database with Coroutines (Flow / suspend functions) and SharedPreferences for user preferences.
+- **Persistence** uses Room for expenses, schedules, budgets, and portable settings. SharedPreferences stores device-specific settings.
 - Threading: Heavy I/O and DB operations strictly off the Main thread (Dispatchers.IO).
 - Edge-to-Edge: Full edge-to-edge support with transparent system bars and responsive insets.
 - Testing: Comprehensive Unit tests (testDebugUnitTest) for repository and ViewModel logic using kotlinx-coroutines-test and mockk.
@@ -21,7 +21,7 @@ The v1.3.0 release uses Android version code `6`. Builds from `dev` use `1.3.0-d
 - The dashboard shows total spending, the transaction count, the top spending category, and progress toward the overall budget when one is set.
 - Open **Budgets** to set an overall monthly limit or limits by category. Use **Alert thresholds** to customize near-limit and limit notifications. The defaults are 80% and 100%, and each budget can alert at each stage once per calendar month when notifications are enabled. [Issue #3](https://github.com/rsp777/ExpenseTracker/issues/3) · [Issue #25](https://github.com/rsp777/ExpenseTracker/issues/25)
 - Open **Analytics** to compare monthly spending, see category totals, and explore the daily trend across five date ranges. [Issue #2](https://github.com/rsp777/ExpenseTracker/issues/2)
-- Use **Export and backup** to save or share a transaction CSV and create or restore an encrypted offline backup. [Issue #1](https://github.com/rsp777/ExpenseTracker/issues/1)
+- Use **Export and backup** to save or share a transaction CSV, or create an encrypted backup. Review the backup before merging it or confirming a replacement. Version 2 backups include recurring schedules, posting history, and budget alert thresholds. Version 1 backups support merge. [Issue #28](https://github.com/rsp777/ExpenseTracker/issues/28)
 - Open **Settings** to change the currency or appearance and manage **App lock**. App lock uses Android biometric or screen-lock authentication and supports a configurable relock timeout. [Issue #5](https://github.com/rsp777/ExpenseTracker/issues/5) · [Issue #62](https://github.com/rsp777/ExpenseTracker/issues/62)
 - Open **Recurring** to schedule daily, weekly, monthly, or yearly expenses. Set an optional inclusive end date and preview the next five eligible entries. Missed occurrences retain their due dates, and a restarted check skips any occurrence already posted. [Recurring expenses](https://github.com/rsp777/ExpenseTracker/issues/4) · [End dates and previews](https://github.com/rsp777/ExpenseTracker/issues/26) · [Restart recovery](https://github.com/rsp777/ExpenseTracker/issues/27)
 - **Custom Modernized Theme Engine**: Comprehensive appearance customization featuring:
@@ -61,6 +61,7 @@ Gradle writes the APK under `app/build/outputs/apk/release/` and the bundle unde
 
 | Version | Highlights | Android build |
 | --- | --- | --- |
+| `1.4.0` | Encrypted backup previews, explicit merge and replacement, recurring schedule backups, and atomic restoration of records and portable settings. Room migrates existing data to schema 9. [Backup restore](https://github.com/rsp777/ExpenseTracker/issues/28) | Version code 7, target SDK 37 |
 | `1.3.0` | Recurring expense end dates and upcoming previews, catch-up after reboot and clock changes, and duplicate prevention using the original occurrence date. Room migrates existing schedules to schema 8. [End dates](https://github.com/rsp777/ExpenseTracker/issues/26) · [Restart recovery](https://github.com/rsp777/ExpenseTracker/issues/27) | Version code 6, target SDK 37 |
 | `1.2.0` | Configurable budget alerts with 80% and 100% defaults, independent monthly alert history for overall and category budgets, and a fix for encrypted backups that contain an overall monthly budget. [Budget alerts](https://github.com/rsp777/ExpenseTracker/issues/25) · [Backup restore fix](https://github.com/rsp777/ExpenseTracker/issues/70) | Version code 5, target SDK 37 |
 | `1.1.1` | Responsive Settings, Analytics drill-down and accessibility improvements, date filters that refresh at local midnight, decimal-comma amount entry, and traceable detached development builds. | Version code 4, target SDK 37 |
