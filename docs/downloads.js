@@ -1,5 +1,5 @@
 async function loadApkDownload() {
-  const download = document.querySelector("#download-apk");
+  const downloads = document.querySelectorAll("[data-apk-download]");
   const status = document.querySelector("#apk-status");
   const repo = "rsp777/ExpenseTracker";
   const response = await fetch("https://api.github.com/repos/" + repo + "/releases/latest");
@@ -19,9 +19,11 @@ async function loadApkDownload() {
     return;
   }
 
-  download.href = url;
-  download.textContent = "Download APK (" + tag + ")";
-  download.hidden = false;
+  for (const download of downloads) {
+    download.href = url;
+    download.textContent = "Download APK (" + tag + ")";
+    download.hidden = false;
+  }
   status.textContent = "Android package from the latest GitHub release.";
 }
 
