@@ -42,6 +42,56 @@ class DataBackupTest {
     }
 
     @Test
+    fun csvNeutralizesFormulaPrefixesInEveryEditableColumn() {
+        val prefixes = listOf("=", "+", "-", "@", "＝", "＋", "－", "＠", "  =", "\t", "\r", "\n")
+        for (prefix in prefixes) {
+            val value = prefix + "1, \"quoted\""
+            val expense = coffee.copy(
+                title = value,
+                category = coffee.category.copy(displayName = value),
+                notes = value,
+            )
+            val csv = StringWriter().apply { writeExpenseCsv(listOf(expense), AppCurrency.INR) }.toString()
+            val quoted = "\"'" + prefix + "1, \"\"quoted\"\"\""
+
+            assertEquals(
+                "CSV row with prefix " + prefix.toCharArray().map { it.code },
+                "\uFEFFDate,Title,Amount,Currency,Category,Notes\r\n" +
+                    listOf("2026-11-28", quoted, "4.5", "INR", quoted, quoted).joinToString(",") + "\r\n",
+                csv,
+            )
+        }
+    }
+
+    @Test
+    fun readsVersionOneBackupProducedOutsideTheApp() {
+        // Synthetic format v1 document generated independently using Node's PBKDF2 and AES-GCM.
+        val file = checkNotNull(javaClass.getResourceAsStream("/backup/legacy-v1.json")).use { it.readBytes() }
+
+        val snapshot = BackupCodec.decode(file, "synthetic legacy fixture".toCharArray())
+
+        assertEquals(
+            BackupSnapshot(
+                expenses = listOf(coffee),
+                categories = emptyList(),
+                budgets = listOf(BudgetEntity("", 250.0)),
+                preferences = settings,
+                formatVersion = 1,
+            ),
+            snapshot,
+        )
+    }
+
+    @Test
+    fun rejectsAnUnsupportedFormatBeforeReadingTheEncryptedPayload() {
+        val file = """{"format":"expense-tracker-backup","version":3}""".toByteArray()
+
+        assertThrows(UnsupportedBackupVersionException::class.java) {
+            BackupCodec.decode(file, "synthetic legacy fixture".toCharArray())
+        }
+    }
+
+    @Test
     fun restoreKeepsLocalConflictsAndOnlyAddsMissingCopies() {
         val localCategory = CategoryEntity("COFFEE", "Local label", 0xFF000000)
         val remoteCategory = localCategory.copy(id = "coffee", displayName = "Backup label")

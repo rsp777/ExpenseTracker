@@ -21,7 +21,7 @@ The v1.4.0 release uses Android version code `7`. Builds from `dev` use `1.4.0-d
 - The dashboard shows total spending, the transaction count, the top spending category, and progress toward the overall budget when one is set.
 - Open **Budgets** to set an overall monthly limit or limits by category. Use **Alert thresholds** to customize near-limit and limit notifications. The defaults are 80% and 100%, and each budget can alert at each stage once per calendar month when notifications are enabled. [Issue #3](https://github.com/rsp777/ExpenseTracker/issues/3) · [Issue #25](https://github.com/rsp777/ExpenseTracker/issues/25)
 - Open **Analytics** to compare monthly spending, see category totals, and explore the daily trend across five date ranges. [Issue #2](https://github.com/rsp777/ExpenseTracker/issues/2)
-- Use **Export and backup** to save or share a transaction CSV, or create an encrypted backup. Review the backup before merging it or confirming a replacement. Version 2 backups include recurring schedules, posting history, and budget alert thresholds. Version 1 backups support merge. [Issue #28](https://github.com/rsp777/ExpenseTracker/issues/28)
+- Use **Export and backup** to save or share a transaction CSV, or create an encrypted backup. See [Backup and transfer](#backup-and-transfer) for restore options. Version 1 backups support merge. [Issue #28](https://github.com/rsp777/ExpenseTracker/issues/28)
 - Open **Settings** to change the currency or appearance and manage **App lock**. App lock uses Android biometric or screen-lock authentication and supports a configurable relock timeout. [Issue #5](https://github.com/rsp777/ExpenseTracker/issues/5) · [Issue #62](https://github.com/rsp777/ExpenseTracker/issues/62)
 - Open **Recurring** to schedule daily, weekly, monthly, or yearly expenses. Set an optional inclusive end date and preview the next five eligible entries. Missed occurrences retain their due dates, and a restarted check skips any occurrence already posted. [Recurring expenses](https://github.com/rsp777/ExpenseTracker/issues/4) · [End dates and previews](https://github.com/rsp777/ExpenseTracker/issues/26) · [Restart recovery](https://github.com/rsp777/ExpenseTracker/issues/27)
 - **Custom Modernized Theme Engine**: Comprehensive appearance customization featuring:
@@ -34,6 +34,21 @@ The v1.4.0 release uses Android version code `7`. Builds from `dev` use `1.4.0-d
 - Set the purchase date when adding an expense and correct it later. The date picker defaults to today for a new expense and to the saved date when editing. [Issue #6](https://github.com/rsp777/ExpenseTracker/issues/6)
 - **Manage Transactions**: Quick editing and safe deletion with confirmation dialogs.
 - **Privacy & Offline First**: 100% on-device local SQLite database; zero external network tracking.
+
+## Backup and transfer
+
+On your source device, open **Export and backup** → **Create encrypted backup**. Save the file and store the passphrase separately. Expense Tracker encrypts backups with AES-256-GCM using a key derived from your passphrase. If you lose the passphrase, it cannot be recovered.
+
+Copy the backup file to your destination device. Open **Restore encrypted backup**, select the file, and enter the passphrase to review its contents. Choose **Merge backup** to keep your existing entries. With a format 2 backup, you can also choose **Review replacement** and confirm that you want to replace the destination’s data. Keep a separate backup of the destination before replacing it.
+
+| Backup format | Restore options | Contents |
+| --- | --- | --- |
+| 1 | Merge | Transactions, categories, budgets, currency, and appearance |
+| 2 | Merge or replace | Format 1 contents plus recurring schedules, posting history, and budget alert thresholds |
+
+If the destination reports an unsupported format, update it to a compatible version and try again. The preview step reads the backup without changing the destination’s data.
+
+CSV is a readable transaction export. Share it only with the recipients you choose. The export prefixes formula-like text in titles, category names, and notes with an apostrophe. When importing the file into a spreadsheet, set those columns to text. Spreadsheet programs may handle escaping differently when saving and reopening a CSV. [OWASP CSV injection guidance](https://community.owasp.org/attacks/CSV_Injection)
 
 ## Building & Verification
 
