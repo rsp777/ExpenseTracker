@@ -4,29 +4,19 @@ import android.content.Context
 import androidx.core.content.edit
 import com.tracker.expensetracker.domain.model.BudgetAlertLevel
 import com.tracker.expensetracker.domain.model.BudgetAlertThresholds
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.time.YearMonth
 import java.util.Locale
 
-class BudgetAlertPreferences(context: Context) {
+class BudgetAlertPreferences(context: Context, private val settings: PortableSettingsRepository) {
     private val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val defaults = BudgetAlertThresholds()
-    private val selectedThresholds = MutableStateFlow(
-        BudgetAlertThresholds.fromPercentages(
-            preferences.getInt(NEAR_LIMIT_PERCENT, defaults.nearLimitPercent),
-            preferences.getInt(LIMIT_PERCENT, defaults.limitPercent),
-        ) ?: defaults
-    )
-    val thresholds = selectedThresholds.asStateFlow()
+    val thresholds = settings.thresholds
 
-    fun saveThresholds(value: BudgetAlertThresholds) {
-        if (selectedThresholds.value == value) return
-        preferences.edit {
-            putInt(NEAR_LIMIT_PERCENT, value.nearLimitPercent)
-            putInt(LIMIT_PERCENT, value.limitPercent)
+    internal suspend fun currentThresholds() = settings.read().thresholds()
+
+    suspend fun saveThresholds(value: BudgetAlertThresholds) {
+        settings.update {
+            it.copy(nearLimitPercent = value.nearLimitPercent, limitPercent = value.limitPercent)
         }
-        selectedThresholds.value = value
     }
 
     internal fun shouldNotify(month: YearMonth, scopeId: String?, level: BudgetAlertLevel): Boolean {
@@ -49,7 +39,5 @@ class BudgetAlertPreferences(context: Context) {
 
     companion object {
         internal const val PREFS_NAME = "budget_alerts"
-        private const val NEAR_LIMIT_PERCENT = "near_limit_percent"
-        private const val LIMIT_PERCENT = "limit_percent"
     }
 }

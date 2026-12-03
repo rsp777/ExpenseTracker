@@ -19,6 +19,7 @@ import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.UserPreferencesRepository
 import com.tracker.expensetracker.notifications.BudgetAlertWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -66,9 +67,11 @@ class BudgetViewModel(
         )
 
     fun saveAlertThresholds(thresholds: BudgetAlertThresholds) {
-        if (thresholds == alertPreferences.thresholds.value) return
-        alertPreferences.saveThresholds(thresholds)
-        scheduleAlerts()
+        viewModelScope.launch {
+            if (thresholds == alertPreferences.currentThresholds()) return@launch
+            alertPreferences.saveThresholds(thresholds)
+            scheduleAlerts()
+        }
     }
 
     fun refreshMonth() {

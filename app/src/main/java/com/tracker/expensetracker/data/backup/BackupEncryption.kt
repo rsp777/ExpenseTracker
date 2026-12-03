@@ -17,20 +17,19 @@ internal object BackupEncryption {
     class Encrypted(val salt: ByteArray, val iv: ByteArray, val ciphertext: ByteArray)
 
     private val random = SecureRandom()
-    private val authenticatedHeader = "expense-tracker-backup:1".toByteArray(Charsets.UTF_8)
 
-    fun encrypt(plaintext: ByteArray, password: CharArray): Encrypted {
+    fun encrypt(plaintext: ByteArray, password: CharArray, version: Int = 1): Encrypted {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
-        val ciphertext = cipher(Cipher.ENCRYPT_MODE, password, salt, iv).doFinal(plaintext)
+        val ciphertext = cipher(Cipher.ENCRYPT_MODE, password, salt, iv, version).doFinal(plaintext)
         return Encrypted(salt, iv, ciphertext)
     }
 
-    fun decrypt(encrypted: Encrypted, password: CharArray): ByteArray =
-        cipher(Cipher.DECRYPT_MODE, password, encrypted.salt, encrypted.iv)
+    fun decrypt(encrypted: Encrypted, password: CharArray, version: Int = 1): ByteArray =
+        cipher(Cipher.DECRYPT_MODE, password, encrypted.salt, encrypted.iv, version)
             .doFinal(encrypted.ciphertext)
 
-    private fun cipher(mode: Int, password: CharArray, salt: ByteArray, iv: ByteArray): Cipher {
+    private fun cipher(mode: Int, password: CharArray, salt: ByteArray, iv: ByteArray, version: Int): Cipher {
         require(salt.size == SALT_BYTES && iv.size == IV_BYTES)
         val specification = PBEKeySpec(password, salt, ITERATIONS, KEY_BITS)
         val key = try {
@@ -41,7 +40,7 @@ internal object BackupEncryption {
         return try {
             Cipher.getInstance("AES/GCM/NoPadding").apply {
                 init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
-                updateAAD(authenticatedHeader)
+                updateAAD("expense-tracker-backup:$version".toByteArray(Charsets.UTF_8))
             }
         } finally {
             key.fill(0)

@@ -12,13 +12,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.edit
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracker.expensetracker.R
+import com.tracker.expensetracker.data.local.ExpenseDatabase
 import com.tracker.expensetracker.data.repository.BudgetAlertPreferences
+import com.tracker.expensetracker.data.repository.PortableSettingsRepository
 import com.tracker.expensetracker.domain.model.BudgetAlertLevel.LIMIT
 import com.tracker.expensetracker.domain.model.BudgetAlertLevel.NEAR_LIMIT
 import com.tracker.expensetracker.domain.model.BudgetAlertThresholds
+import com.tracker.expensetracker.domain.model.AppCurrency
+import com.tracker.expensetracker.domain.model.CustomAppTheme
+import com.tracker.expensetracker.domain.model.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,18 +53,44 @@ class BudgetAlertThresholdDeviceTest {
             super.getSharedPreferences(fixture, mode)
     }
 
+    private val database = Room.inMemoryDatabaseBuilder(app, ExpenseDatabase::class.java).build()
+    private val scope = CoroutineScope(Dispatchers.Default)
+    private val settings = PortableSettingsRepository(isolatedContext, database, scope)
+    private val preferences = BudgetAlertPreferences(isolatedContext, settings)
+
     @After
     fun removeFixture() {
+        scope.cancel()
+        database.close()
         app.getSharedPreferences(fixture, Context.MODE_PRIVATE).edit(commit = true) { clear() }
         app.deleteSharedPreferences(fixture)
     }
 
     @Test
+    fun readsLegacyCurrencyAppearanceAndThresholdsBeforeTheFirstRoomWrite() = runBlocking {
+        app.getSharedPreferences(fixture, Context.MODE_PRIVATE).edit(commit = true) {
+            putString("selected_currency_code", AppCurrency.INR.code)
+            putString("selected_theme_id", CustomAppTheme.EMERALD_FINANCE.id)
+            putString("selected_theme_mode", ThemeMode.DARK.name)
+            putInt("near_limit_percent", 55)
+            putInt("limit_percent", 90)
+        }
+        val upgraded = PortableSettingsRepository(isolatedContext, database, scope)
+        assertEquals(AppCurrency.INR, upgraded.read().currency())
+        assertEquals(CustomAppTheme.EMERALD_FINANCE, upgraded.read().theme())
+        assertEquals(ThemeMode.DARK, upgraded.read().themeMode())
+        assertEquals(BudgetAlertThresholds(55, 90), upgraded.read().thresholds())
+        upgraded.update { it.copy(currencyCode = AppCurrency.EUR.code) }
+        val reopened = PortableSettingsRepository(isolatedContext, database, scope)
+        assertEquals(AppCurrency.EUR, reopened.read().currency())
+        assertEquals(BudgetAlertThresholds(55, 90), reopened.read().thresholds())
+    }
+
+    @Test
     fun editorValidatesSavesAndDiscardsChanges() {
-        val preferences = BudgetAlertPreferences(isolatedContext)
         compose.setContent {
             val thresholds by preferences.thresholds.collectAsState()
-            BudgetAlertThresholdSettings(thresholds, preferences::saveThresholds)
+            BudgetAlertThresholdSettings(thresholds) { scope.launch { preferences.saveThresholds(it) } }
         }
         val open = app.getString(R.string.budget_alert_thresholds)
         val save = app.getString(R.string.budget_alert_threshold_save)
@@ -68,7 +107,10 @@ class BudgetAlertThresholdDeviceTest {
         near.performTextReplacement("60")
         limit.performTextReplacement("90")
         compose.onNodeWithText(save).performClick()
-        assertEquals(BudgetAlertThresholds(60, 90), BudgetAlertPreferences(isolatedContext).thresholds.value)
+        runBlocking {
+            withTimeout(5_000) { preferences.thresholds.first { it == BudgetAlertThresholds(60, 90) } }
+            assertEquals(BudgetAlertThresholds(60, 90), settings.read().thresholds())
+        }
 
         compose.onNodeWithText(open).performClick()
         near.performTextReplacement("30")
@@ -78,7 +120,6 @@ class BudgetAlertThresholdDeviceTest {
 
     @Test
     fun historyIsScopedByMonthStageAndCategory() {
-        val preferences = BudgetAlertPreferences(isolatedContext)
         val december = YearMonth.of(2026, 12)
         val january = december.plusMonths(1)
 
