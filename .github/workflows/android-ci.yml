@@ -53,6 +53,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      package_tag: ${{ steps.release.outputs.tag }}
 
     steps:
       - name: Checkout Repository
@@ -77,6 +79,7 @@ jobs:
             echo "$tag already belongs to another commit. Bump baseVersionName to publish a new release."
             exit 0
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if release=$(gh release view "$tag" --json assets,isDraft 2>/dev/null) &&
             jq -e --arg apk "$apk" '(.isDraft | not) and any(.assets[]; .name == $apk)' <<< "$release" >/dev/null; then
             echo "$tag already includes $apk."
@@ -85,7 +88,6 @@ jobs:
 
           {
             echo "version=$version"
-            echo "tag=$tag"
             echo "apk=$apk"
             echo "publish=true"
           } >> "$GITHUB_OUTPUT"
@@ -179,3 +181,14 @@ jobs:
           else
             gh release create "$TAG_NAME" "$apk" --verify-tag --title "$TAG_NAME" --generate-notes
           fi
+
+  publish-package:
+    name: Publish APK to GitHub Packages
+    needs: publish-release
+    if: needs.publish-release.outputs.package_tag != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-apk-package.yml
+    with:
+      tag: ${{ needs.publish-release.outputs.package_tag }}
