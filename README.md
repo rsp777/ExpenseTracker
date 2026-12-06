@@ -51,6 +51,12 @@ See the [release regression suite](REGRESSION_SUITE.md) for Android device check
 
 Download `ExpenseTracker-vX.Y.Z.apk` from the **Assets** section of its GitHub release. The release workflow builds and verifies the signed APK before publishing it. [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases)
 
+GitHub Actions also publishes the same APK to GitHub Packages. Use ORAS to retrieve a tagged version. Private packages require GitHub Container Registry credentials. [GitHub Packages documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
+```bash
+oras pull ghcr.io/rsp777/expensetracker-apk:v1.4.0
+```
+
 On the release revision, run the unit tests and build the release APK and Android App Bundle.
 
 ```powershell
