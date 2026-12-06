@@ -68,8 +68,10 @@ jobs:
             exit 1
           fi
           signature=$("$apksigner" verify --print-certs "$apk")
-          actual=$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<< "$signature")
-          if [[ "${actual,,}" != "${expected,,}" ]]; then
+          # Build Tools 37 labels signers by scheme and can print a certificate more than once.
+          actual=$(sed -nE 's/^(Signer|V[0-9.]+ Signer).* certificate SHA-256 digest:[[:space:]]*([[:xdigit:]]{64})[[:space:]]*$/\2/p' <<< "$signature" | sort -fu)
+          if [[ "${actual,,}" != "${expected,,}" ]] ||
+            grep -qi ' certificate DN:.*CN=Android Debug' <<< "$signature"; then
             echo "::error::The release APK must use the configured distribution certificate"
             exit 1
           fi
