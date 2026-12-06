@@ -148,10 +148,11 @@ jobs:
             --out "$apk" "$apk_dir/$unsigned_apk"
 
           certificate=$("$apksigner" verify --print-certs "$apk")
-          digest=$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<< "$certificate")
+          # Build Tools 37 labels signers by scheme and can print a certificate more than once.
+          digest=$(sed -nE 's/^(Signer|V[0-9.]+ Signer).* certificate SHA-256 digest:[[:space:]]*([[:xdigit:]]{64})[[:space:]]*$/\2/p' <<< "$certificate" | sort -fu)
           expected_digest=$(tr -d ':' <<< "$RELEASE_CERT_SHA256")
           if [[ "${digest,,}" != "${expected_digest,,}" ]] ||
-            grep -qi '^Signer #[0-9][0-9]* certificate DN:.*CN=Android Debug' <<< "$certificate"; then
+            grep -qi ' certificate DN:.*CN=Android Debug' <<< "$certificate"; then
             echo "::error::APK must use the configured distribution certificate"
             exit 1
           fi
