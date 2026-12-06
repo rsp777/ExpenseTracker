@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -25,6 +26,7 @@ import com.tracker.expensetracker.ui.AppLockGate
 import com.tracker.expensetracker.ui.AppLockPrompt
 import com.tracker.expensetracker.ui.AppLockSettingsAction
 import com.tracker.expensetracker.ui.AppLockViewModel
+import com.tracker.expensetracker.ui.AppLockWindowProtection
 import com.tracker.expensetracker.ui.BudgetViewModel
 import com.tracker.expensetracker.ui.DataBackupViewModel
 import com.tracker.expensetracker.ui.ExpenseScreen
@@ -54,14 +56,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyAppLockWindowProtection(appLockViewModel.state.value.windowProtection(supportsRecentsProtection))
         enableEdgeToEdge()
         val appLockPrompt = AppLockPrompt(this, appLockViewModel)
         lifecycleScope.launch {
-            appLockViewModel.state.map { it.protectWindow }.distinctUntilChanged().collect { secure ->
-                if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
+            appLockViewModel.state.map { it.windowProtection(supportsRecentsProtection) }
+                .distinctUntilChanged().collect(::applyAppLockWindowProtection)
         }
         setContent {
             val lockState by appLockViewModel.state.collectAsStateWithLifecycle()
@@ -98,6 +98,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         appLockViewModel.onForeground(SystemClock.elapsedRealtime())
+        applyAppLockWindowProtection(appLockViewModel.state.value.windowProtection(supportsRecentsProtection))
         super.onStart()
         ContextCompat.registerReceiver(
             this,
@@ -113,7 +114,19 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         unregisterReceiver(calendarChanges)
         appLockViewModel.onBackground(SystemClock.elapsedRealtime(), isChangingConfigurations)
+        applyAppLockWindowProtection(appLockViewModel.state.value.windowProtection(supportsRecentsProtection))
         super.onStop()
+    }
+
+    private val supportsRecentsProtection: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    private fun applyAppLockWindowProtection(protection: AppLockWindowProtection) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!protection.hideRecents)
+        }
+        if (protection.blockCapture) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     private fun openSecuritySettings() {
