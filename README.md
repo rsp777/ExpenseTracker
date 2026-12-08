@@ -39,7 +39,7 @@ The v1.5.0 build uses Android version code `8`. Builds from `dev` use `1.5.0-dev
 
 Open **Settings → App lock** to require your Android biometric or screen lock. Choose when the app relocks after it stops being visible. Opening a new app process requires authentication when App Lock is enabled. If biometrics are unavailable or locked out, use the device screen lock where offered, or check **Device security settings** and retry.
 
-With App Lock on, Android 13 and newer allow screenshots after unlock and hide the Recents preview. On Android 8–12, App Lock blocks screenshots and Recents previews even after unlock. The lock screen blocks screenshots on all supported versions.
+With App Lock on, Android 13 and newer allow screenshots while the unlocked app is active. App Lock hides content in Recents and when another app has focus in split screen. On Android 8–12, App Lock blocks screenshots even after unlock. The lock screen blocks screenshots on all supported versions.
 
 App Lock protects access to the app’s screens. The Room database uses Android app-private storage, and App Lock provides no additional database encryption. Android system backup eligibility follows the device’s backup configuration. **Export and backup → Create encrypted backup** lets you create a separate passphrase-protected copy. [Issue #30](https://github.com/rsp777/ExpenseTracker/issues/30)
 

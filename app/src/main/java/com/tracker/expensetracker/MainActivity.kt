@@ -15,6 +15,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -43,6 +45,7 @@ class MainActivity : FragmentActivity() {
     private val analyticsViewModel: AnalyticsViewModel by viewModels { AnalyticsViewModel.Factory }
     private val dataBackupViewModel: DataBackupViewModel by viewModels { DataBackupViewModel.Factory }
     private val appLockViewModel: AppLockViewModel by viewModels()
+    private var hasInteractiveWindow by mutableStateOf(false)
     private val recurringViewModel: RecurringExpensesViewModel by viewModels { RecurringExpensesViewModel.Factory }
 
     private val calendarChanges = object : BroadcastReceiver() {
@@ -72,6 +75,7 @@ class MainActivity : FragmentActivity() {
             ) {
                 AppLockGate(
                     state = lockState,
+                    obscureContent = !hasInteractiveWindow && lockState.session.isEnabled,
                     onUnlock = { appLockPrompt.authenticate(AppLockAuthentication.UNLOCK) },
                     onOpenSecuritySettings = ::openSecuritySettings,
                 ) {
@@ -125,8 +129,11 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(!protection.hideRecents)
         }
-        if (protection.blockCapture) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (protection.blockCapture || (protection.hideRecents && !hasInteractiveWindow)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun openSecuritySettings() {
@@ -139,8 +146,25 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) updateInteractiveWindow(true)
         refreshCalendar()
         RecurringExpenseWorker.schedule(applicationContext)
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        // Overview can keep drawing a live task while the activity is still resumed.
+        updateInteractiveWindow(isTopResumedActivity)
+    }
+
+    override fun onPause() {
+        updateInteractiveWindow(false)
+        super.onPause()
+    }
+
+    private fun updateInteractiveWindow(interactive: Boolean) {
+        hasInteractiveWindow = interactive
+        applyAppLockWindowProtection(appLockViewModel.state.value.windowProtection(supportsRecentsProtection))
     }
 
     private fun refreshCalendar() {

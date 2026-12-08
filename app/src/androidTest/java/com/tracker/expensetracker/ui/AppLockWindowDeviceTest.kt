@@ -43,6 +43,15 @@ class AppLockWindowDeviceTest {
                 assertTrue(device.wait(Until.hasObject(By.desc("New Expense")), 10_000))
                 assertSecureWindow(scenario, Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
 
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    scenario.onActivity { it.onTopResumedActivityChanged(false) }
+                    assertTrue(device.wait(Until.gone(By.desc("New Expense")), 10_000))
+                    assertSecureWindow(scenario, true)
+                    scenario.onActivity { it.onTopResumedActivityChanged(true) }
+                    assertTrue(device.wait(Until.hasObject(By.desc("New Expense")), 10_000))
+                    assertSecureWindow(scenario, Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+                }
+
                 scenario.moveToState(Lifecycle.State.CREATED)
                 scenario.moveToState(Lifecycle.State.RESUMED)
                 waitForLockScreen(device)
