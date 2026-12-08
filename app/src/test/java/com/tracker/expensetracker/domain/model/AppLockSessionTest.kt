@@ -33,6 +33,7 @@ class AppLockSessionTest {
         assertTrue(returnedEarly.canShowContent)
         assertTrue(returnedEarly.onForeground(50_000).canShowContent)
         assertFalse(backgrounded.onForeground(30_100).canShowContent)
+        assertFalse(backgrounded.onForeground(30_101).canShowContent)
         assertTrue(returnedEarly.onBackground(70_000, isConfigurationChange = false).onForeground(70_001).canShowContent)
     }
 
