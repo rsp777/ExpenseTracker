@@ -3,6 +3,7 @@ package com.tracker.expensetracker.ui
 import android.content.Context
 import android.os.Build
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -46,11 +47,25 @@ class AppLockWindowDeviceTest {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     device.findObject(By.desc("New Expense")).click()
                     assertTrue(device.wait(Until.hasObject(By.text("Add Expense")), 10_000))
-                    scenario.onActivity { it.onTopResumedActivityChanged(false) }
-                    assertTrue(device.wait(Until.gone(By.text("Add Expense")), 10_000))
-                    assertTrue(device.wait(Until.gone(By.desc("New Expense")), 10_000))
-                    assertSecureWindow(scenario, true)
-                    scenario.onActivity { it.onTopResumedActivityChanged(true) }
+                    scenario.onActivity { activity ->
+                        val mainWindow = activity.window.decorView
+                        val editorWindow = WindowInspector.getGlobalWindowViews().single { view ->
+                            view !== mainWindow && view.hasWindowFocus()
+                        }
+                        val editorLayout = editorWindow.layoutParams as WindowManager.LayoutParams
+                        val initialAlpha = editorLayout.alpha
+                        val initialSecureFlag = editorLayout.flags and WindowManager.LayoutParams.FLAG_SECURE
+                        try {
+                            activity.onTopResumedActivityChanged(false)
+                            assertEquals(0f, activity.window.attributes.alpha, 0f)
+                            assertEquals(0f, editorLayout.alpha, 0f)
+                            assertTrue((editorLayout.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+                        } finally {
+                            activity.onTopResumedActivityChanged(true)
+                        }
+                        assertEquals(initialAlpha, editorLayout.alpha, 0f)
+                        assertEquals(initialSecureFlag, editorLayout.flags and WindowManager.LayoutParams.FLAG_SECURE)
+                    }
                     assertTrue(device.wait(Until.hasObject(By.text("Add Expense")), 10_000))
                     assertSecureWindow(scenario, Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
                     device.pressBack()
