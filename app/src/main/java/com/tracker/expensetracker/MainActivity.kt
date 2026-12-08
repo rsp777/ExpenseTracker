@@ -9,14 +9,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -45,7 +45,8 @@ class MainActivity : FragmentActivity() {
     private val analyticsViewModel: AnalyticsViewModel by viewModels { AnalyticsViewModel.Factory }
     private val dataBackupViewModel: DataBackupViewModel by viewModels { DataBackupViewModel.Factory }
     private val appLockViewModel: AppLockViewModel by viewModels()
-    private var hasInteractiveWindow by mutableStateOf(false)
+    private var hasInteractiveWindow = false
+    private val concealedWindows = mutableMapOf<View, ConcealedWindow>()
     private val recurringViewModel: RecurringExpensesViewModel by viewModels { RecurringExpensesViewModel.Factory }
 
     private val calendarChanges = object : BroadcastReceiver() {
@@ -75,7 +76,6 @@ class MainActivity : FragmentActivity() {
             ) {
                 AppLockGate(
                     state = lockState,
-                    obscureContent = !hasInteractiveWindow && lockState.session.isEnabled,
                     onUnlock = { appLockPrompt.authenticate(AppLockAuthentication.UNLOCK) },
                     onOpenSecuritySettings = ::openSecuritySettings,
                 ) {
@@ -129,12 +129,54 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(!protection.hideRecents)
         }
-        if (protection.blockCapture || (protection.hideRecents && !hasInteractiveWindow)) {
+        val concealContent = protection.hideRecents && !hasInteractiveWindow
+        setAppWindowsConcealed(concealContent)
+        if (protection.blockCapture || concealContent) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
+
+    private fun setAppWindowsConcealed(concealed: Boolean) {
+        if (!concealed) {
+            for ((view, previous) in concealedWindows) {
+                view.importantForAccessibility = previous.accessibility
+                if (!view.isAttachedToWindow) continue
+                val layout = view.layoutParams as? WindowManager.LayoutParams ?: continue
+                layout.alpha = previous.alpha
+                if (!previous.secure) layout.flags = layout.flags and WindowManager.LayoutParams.FLAG_SECURE.inv()
+                windowManager.updateViewLayout(view, layout)
+            }
+            concealedWindows.clear()
+            return
+        }
+
+        val decor = window.decorView
+        val activityToken = (decor.layoutParams as? WindowManager.LayoutParams)?.token
+        val windows = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WindowInspector.getGlobalWindowViews()
+        } else {
+            listOf(decor)
+        }
+        for (view in windows) {
+            if (!view.isAttachedToWindow || view in concealedWindows) continue
+            val layout = view.layoutParams as? WindowManager.LayoutParams ?: continue
+            val attachedToActivity = activityToken != null && layout.token == activityToken ||
+                decor.windowToken != null && view.applicationWindowToken == decor.windowToken
+            if (view !== decor && !attachedToActivity) continue
+
+            val secure = (layout.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+            concealedWindows[view] = ConcealedWindow(layout.alpha, view.importantForAccessibility, secure)
+            // A dialog or sheet has its own surface that Overview can keep rendering.
+            layout.alpha = 0f
+            layout.flags = layout.flags or WindowManager.LayoutParams.FLAG_SECURE
+            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            windowManager.updateViewLayout(view, layout)
+        }
+    }
+
+    private data class ConcealedWindow(val alpha: Float, val accessibility: Int, val secure: Boolean)
 
     private fun openSecuritySettings() {
         try {

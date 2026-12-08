@@ -48,13 +48,10 @@ internal fun AppLockGate(
     state: AppLockUiState,
     onUnlock: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
-    obscureContent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val saveableState = rememberSaveableStateHolder()
-    if (obscureContent) {
-        Surface(Modifier.fillMaxSize()) {}
-    } else if (state.session.canShowContent) {
+    if (state.session.canShowContent) {
         saveableState.SaveableStateProvider("expenses", content)
     } else {
         Surface(Modifier.fillMaxSize()) {
