@@ -1,5 +1,6 @@
 package com.tracker.expensetracker.ui
 
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,6 +132,12 @@ internal fun AppLockSettingsAction(
                 }
                 Text(stringResource(R.string.app_lock_settings_help))
                 if (state.session.isEnabled) {
+                    val captureHelp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        R.string.app_lock_capture_modern
+                    } else {
+                        R.string.app_lock_capture_legacy
+                    }
+                    Text(stringResource(captureHelp))
                     Text(stringResource(R.string.app_lock_timeout), style = MaterialTheme.typography.titleSmall)
                     Column(Modifier.selectableGroup()) {
                         AppLockMode.entries.filterNot { it == AppLockMode.OFF }.forEach { mode ->
@@ -166,12 +173,17 @@ internal fun AppLockSettingsAction(
 private fun AppLockMessageText(message: AppLockMessage?, onOpenSettings: () -> Unit) {
     val text = when (message) {
         AppLockMessage.UNAVAILABLE -> R.string.app_lock_unavailable
+        AppLockMessage.NOT_ENROLLED -> R.string.app_lock_not_enrolled
+        AppLockMessage.TEMPORARY_LOCKOUT -> R.string.app_lock_temporary_lockout
+        AppLockMessage.PERMANENT_LOCKOUT -> R.string.app_lock_permanent_lockout
         AppLockMessage.AUTHENTICATION_ERROR -> R.string.app_lock_authentication_error
         AppLockMessage.SETTINGS_ERROR -> R.string.app_lock_settings_error
         null -> return
     }
     Text(stringResource(text), color = MaterialTheme.colorScheme.error)
-    if (message == AppLockMessage.UNAVAILABLE) {
+    if (message == AppLockMessage.UNAVAILABLE || message == AppLockMessage.NOT_ENROLLED ||
+        message == AppLockMessage.PERMANENT_LOCKOUT
+    ) {
         TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.app_lock_security_settings)) }
     }
 }

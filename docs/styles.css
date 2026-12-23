@@ -175,6 +175,7 @@ nav .header-source { gap: .3rem; color: var(--primary); }
   font-weight: 700;
   text-decoration: none;
 }
+.button[hidden] { display: none; }
 .button-primary { background: var(--primary); color: var(--on-primary); }
 .button-primary:hover { box-shadow: 0 .32rem .85rem var(--shadow); }
 .button-outline { border-color: var(--line); color: var(--primary); }

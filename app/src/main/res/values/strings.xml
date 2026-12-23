@@ -73,7 +73,9 @@
 
     <string name="app_lock_title">App lock</string>
     <string name="app_lock_toggle">Require authentication</string>
-    <string name="app_lock_settings_help">Uses your device’s biometrics or screen lock. While enabled, screenshots and recent-app previews are hidden.</string>
+    <string name="app_lock_settings_help">Uses your device’s biometrics or screen lock to protect access to the app. Database encryption is separate.</string>
+    <string name="app_lock_capture_modern">You can take screenshots after unlocking. The app hides previews in Recents.</string>
+    <string name="app_lock_capture_legacy">Screenshots and Recents previews are hidden while App lock is on.</string>
     <string name="app_lock_timeout">Lock after leaving the app</string>
     <string name="app_lock_locked">Expense Tracker is locked</string>
     <string name="app_lock_unlock_help">Use your biometrics, PIN, pattern, or password to continue.</string>
@@ -81,7 +83,10 @@
     <string name="app_lock_unlock_title">Unlock Expense Tracker</string>
     <string name="app_lock_enable_title">Turn on App lock</string>
     <string name="app_lock_disable_title">Turn off App lock</string>
-    <string name="app_lock_unavailable">Set up a screen lock or supported biometric in device security settings to use App lock.</string>
+    <string name="app_lock_unavailable">Authentication is unavailable. Check your screen lock in device security settings and try again.</string>
+    <string name="app_lock_not_enrolled">Set up a fingerprint, face, or screen lock in device security settings, then try again.</string>
+    <string name="app_lock_temporary_lockout">Too many biometric attempts. Wait and try again, or use your device screen lock.</string>
+    <string name="app_lock_permanent_lockout">Biometrics are locked. Use your device screen lock to continue.</string>
     <string name="app_lock_authentication_error">Couldn’t verify your identity. Try again or use your screen lock.</string>
     <string name="app_lock_settings_error">Couldn’t save App lock settings. Try again.</string>
     <string name="app_lock_security_settings">Device security settings</string>
