@@ -1,0 +1,13 @@
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin("com.android.application") {
+        project.extensions.getByName("androidComponents").finalizeDsl { android ->
+            android.defaultConfig.applicationId = "com.tracker.expensetracker.baseline31qa"
+            android.testBuildType = "release"
+            android.buildFeatures.resValues = true
+            android.buildTypes.getByName("release").with {
+                signingConfig = android.signingConfigs.getByName("debug")
+                resValue("string", "app_name", "Expense Tracker Ledger Benchmark")
+            }
+        }
+    }
+}
