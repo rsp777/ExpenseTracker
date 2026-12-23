@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -39,7 +40,12 @@ class DocumentPickerDeviceTest {
         device.executeShellCommand("input text Synthetic%sregression%sphrase%s2026")
         tapAppText("Confirm passphrase")
         device.executeShellCommand("input text Synthetic%sregression%sphrase%s2026")
-        tapAppText("Choose save location")
+        val saveLocation = By.pkg(appPackage).text("Choose save location")
+        if (device.wait(Until.findObject(saveLocation), 1_000L) == null) {
+            // The landscape keyboard can cover the dialog actions.
+            device.pressBack()
+        }
+        waitForControl(saveLocation).click()
         cancelDocumentPicker()
     }
 
@@ -52,10 +58,15 @@ class DocumentPickerDeviceTest {
 
     private fun openBackupControls() {
         waitForControl(By.pkg(appPackage).desc("Export and backup")).click()
+        waitForControl(By.pkg(appPackage).text("Export and backup"))
     }
 
     private fun tapAppText(text: String) {
-        waitForControl(By.pkg(appPackage).text(text)).click()
+        val selector = By.pkg(appPackage).text(text)
+        val visible = device.wait(Until.findObject(selector), 1_000L)
+        val control = visible ?: device.findObject(By.pkg(appPackage).scrollable(true))
+            ?.scrollUntil(Direction.DOWN, Until.findObject(selector))
+        (control ?: waitForControl(selector)).click()
     }
 
     private fun cancelDocumentPicker() {
@@ -63,7 +74,7 @@ class DocumentPickerDeviceTest {
         waitForControl(picker)
         device.waitForIdle()
         device.executeShellCommand("input keyevent KEYCODE_BACK")
-        waitForControl(By.pkg(appPackage).text("Share transactions as CSV"))
+        waitForControl(By.pkg(appPackage).text("Export and backup"))
         assertTrue("The document picker should close after one Back press.",
             device.wait(Until.gone(picker), WAIT_FOR_SYSTEM_UI_MS))
     }
