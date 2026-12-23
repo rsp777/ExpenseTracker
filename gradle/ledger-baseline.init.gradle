@@ -8,6 +8,7 @@ gradle.beforeProject { project ->
             android.buildTypes.getByName("release").with {
                 signingConfig = android.signingConfigs.getByName("debug")
                 resValue("string", "app_name", "Expense Tracker Ledger Benchmark")
+                proguardFiles(project.rootProject.file("gradle/ledger-baseline-app.pro"))
                 testProguardFiles(project.rootProject.file("gradle/ledger-baseline-test.pro"))
             }
         }
