@@ -26,9 +26,11 @@ function Get-Percentile([int[]]$Samples, [int]$Percentile) {
 }
 
 function Get-EstimatedBatteryUse {
-    Invoke-BaselineDevice shell dumpsys batterystats --charged $package |
-        Select-String '^\s*Uid.*mAh|^\s*Uid.*:\s*[\d.]+\s*\(' |
-        ForEach-Object { $_.Line.Trim() }
+    $stats = & $adb -P $AdbPort -s $Serial shell dumpsys batterystats --charged $package
+    if ($LASTEXITCODE -eq 0) {
+        $stats | Select-String '^\s*Uid.*mAh|^\s*Uid.*:\s*[\d.]+\s*\(' |
+            ForEach-Object { $_.Line.Trim() }
+    }
 }
 
 if ((Invoke-BaselineDevice get-state) -ne 'device') { throw 'Select an unlocked device over ADB.' }
@@ -36,6 +38,7 @@ if (-not (Invoke-BaselineDevice shell pm path $package)) { throw 'Install the is
 Write-Output "Model: $(Invoke-BaselineDevice shell getprop ro.product.model)"
 Write-Output "Android API: $(Invoke-BaselineDevice shell getprop ro.build.version.sdk)"
 Write-Output "ABI: $(Invoke-BaselineDevice shell getprop ro.product.cpu.abi)"
+Invoke-BaselineDevice shell free -m | Select-String '^Mem:'
 
 $batteryBefore = @(Get-EstimatedBatteryUse)
 $measured = Invoke-BaselineDevice shell am instrument -w -r -e class $benchmark -e ledgerRows $Rows $runner
@@ -62,13 +65,19 @@ Write-Output "Cold startup p50/p95 (ms): $(Get-Percentile $starts 50)/$(Get-Perc
 $size = (Invoke-BaselineDevice shell wm size | Select-Object -Last 1)
 $dimensions = [regex]::Match($size, '(\d+)x(\d+)')
 if (-not $dimensions.Success) { throw 'Could not identify display size.' }
-$x = [int]($dimensions.Groups[1].Value * 0.5)
-$startY = [int]($dimensions.Groups[2].Value * 0.80)
-$endY = [int]($dimensions.Groups[2].Value * 0.52)
+$width = [int]$dimensions.Groups[1].Value
+$height = [int]$dimensions.Groups[2].Value
+$x = [int]($width * 0.5)
+$startY = [int]($height * 0.80)
+$endY = [int]($height * 0.52)
 Start-Sleep -Seconds 2
 $memBefore = Invoke-BaselineDevice shell dumpsys meminfo $package
 Invoke-BaselineDevice shell dumpsys gfxinfo $package reset | Out-Null
 foreach ($iteration in 1..8) {
+    $focused = Invoke-BaselineDevice shell dumpsys window | Select-String 'mCurrentFocus='
+    if (-not ($focused.Line -match ([regex]::Escape("$package/")))) {
+        throw 'The baseline app lost focus. Restore it before repeating the benchmark.'
+    }
     Invoke-BaselineDevice shell input swipe $x $startY $x $endY 300
     Start-Sleep -Milliseconds 350
 }

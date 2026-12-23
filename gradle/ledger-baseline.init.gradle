@@ -1,5 +1,6 @@
 gradle.beforeProject { project ->
     project.pluginManager.withPlugin("com.android.application") {
+        project.layout.buildDirectory.set(project.rootProject.layout.projectDirectory.dir(".gradle/ledger-baseline/app"))
         project.extensions.getByName("androidComponents").finalizeDsl { android ->
             android.defaultConfig.applicationId = "com.tracker.expensetracker.baseline31qa"
             android.testBuildType = "release"
