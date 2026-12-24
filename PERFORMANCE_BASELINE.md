@@ -82,6 +82,17 @@ Tested the minified `1.5.0-dev.3c93642` APK (version code 8) on the `ExpenseTrac
 | Relaunch and verify persistence | Passed. After force-stopping and reopening the app, the ledger showed the expense with its edited date and original amount. |
 | Budget notification | Passed. Setting a $10 monthly budget produced an active limit alert on the `budget_alerts` notification channel. |
 
-### Remaining measurements
+## Unplugged OnePlus 12 battery run
 
-Battery consumption needs a longer workload on an unplugged phone.
+On December 24, 2026, the OnePlus 12 ran the minified benchmark over wireless ADB with 50,000 synthetic ledger entries at the start. The workload repeatedly applied and cleared the This Month filter, saved synthetic transactions, and scrolled the ledger in both directions. Adaptive brightness was enabled.
+
+| Elapsed time | Battery level | Whole-device charge counter (µAh) |
+| --- | ---: | ---: |
+| Start | 89% | 3,774,000 |
+| 5 min 28 s | 89% | 3,742,000 |
+| 10 min 29 s | 88% | 3,718,000 |
+| 15 min 28 s | 88% | 3,694,000 |
+
+At the last recorded checkpoint, the whole-device charge counter had dropped by 80,000 µAh (80 mAh). Android reported no external power at each checkpoint.
+
+The run stopped at 18 min 45 s when automation could no longer confirm that the benchmark app had focus. It completed 19 filter cycles, four saves, and 78 scroll pairs. An end-of-run package estimate was unavailable, so app-specific battery consumption and the planned 30-minute measurement remain pending.
