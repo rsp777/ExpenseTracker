@@ -29,12 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tracker.expensetracker.BuildConfig
+import com.tracker.expensetracker.R
 import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.CustomAppTheme
 import com.tracker.expensetracker.domain.model.Expense
@@ -211,7 +213,7 @@ fun ExpenseItemCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClickLabel = stringResource(R.string.edit_expense_action), onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -233,7 +235,7 @@ fun ExpenseItemCard(
             ) {
                 Icon(
                     imageVector = expense.category.getIcon(),
-                    contentDescription = expense.category.displayName,
+                    contentDescription = null,
                     tint = Color(expense.category.colorHex),
                     modifier = Modifier.size(26.dp)
                 )
@@ -274,7 +276,7 @@ fun ExpenseItemCard(
                 )
                 IconButton(
                     onClick = { showDeleteConfirm = true },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,

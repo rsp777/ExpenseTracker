@@ -3,6 +3,9 @@ package com.tracker.expensetracker.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -21,12 +24,18 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.tracker.expensetracker.BuildConfig
+import com.tracker.expensetracker.ExpenseTrackerApplication
 import com.tracker.expensetracker.MainActivity
+import com.tracker.expensetracker.R
+import com.tracker.expensetracker.domain.model.Expense
+import com.tracker.expensetracker.domain.model.ExpenseCategory
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
@@ -87,6 +96,32 @@ class AppEntryPointRegressionDeviceTest {
         app.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         app.onNode(navigationDestination("Home")).assertIsSelected()
         app.onNodeWithContentDescription("New Expense").assertIsDisplayed()
+    }
+
+    @Test
+    fun ledgerOffersNamedEditAndSeparateDeleteActions() {
+        assumeTrue("Run with the isolated regression package.", app.activity.packageName.endsWith(".regression110qa"))
+        val application = app.activity.application as ExpenseTrackerApplication
+        val repository = application.container.expenseRepository
+        val title = "Synthetic accessibility audit"
+        val id = runBlocking {
+            repository.insertExpense(Expense(title = title, amount = 7.5, category = ExpenseCategory.FOOD, date = LocalDate.now()))
+        }
+        try {
+            app.activityRule.scenario.recreate()
+            val label = app.activity.getString(R.string.edit_expense_action)
+            val edit = hasText(title) and SemanticsMatcher("has the named edit action") { node ->
+                node.config.getOrNull(SemanticsActions.OnClick)?.label == label
+            }
+            app.waitUntil(5_000) { app.onAllNodes(edit).fetchSemanticsNodes().isNotEmpty() }
+            app.onNode(edit).assertIsDisplayed()
+            app.onNodeWithContentDescription("Delete expense").assertIsDisplayed()
+
+            app.onNode(edit).performClick()
+            app.onNodeWithText("Edit Expense").assertIsDisplayed()
+        } finally {
+            runBlocking { repository.deleteExpenseById(id) }
+        }
     }
 
     private fun navigationDestination(label: String) =
