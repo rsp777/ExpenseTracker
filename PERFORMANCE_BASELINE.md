@@ -7,7 +7,7 @@ Issue #31 records compatibility and performance evidence for the 1.6.0 roadmap. 
 | Check | Result at the 1.5.0 build 8 baseline |
 | --- | --- |
 | Android 7.0 and 7.1 | API 24 and 25 are below the pinned minSdk 26. The production APK declares this floor. |
-| Android 8.0 | API 26 is the declared minimum. Runtime testing on API 26 requires a compatible device or image. |
+| Android 8.0 | API 26 is the declared minimum. The minified APK installed and passed the runtime smoke test on the x86_64 Android 8.0 emulator. |
 | Native ABIs | APK inspection found `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` in the release-like universal APK. The APK also declared minSdk 26 and targetSdk 37. |
 | Java library APIs | The expense, backup, budget, and recurring flows use `java.time`. The ViewModel calls `LocalDate.now()` during initialization, and the app has no core library desugaring configuration. Lowering the SDK floor would require backporting these calls and testing the affected paths. [LocalDate reference](https://developer.android.com/reference/java/time/LocalDate) · [Java API desugaring](https://developer.android.com/studio/write/java8-support-table) |
 | Notifications | Budget and recurring workers use notification channels. A lower SDK floor would also require a legacy notification path and device verification. [Notification channels](https://developer.android.com/develop/ui/views/notifications/channels) |
@@ -70,6 +70,18 @@ Both runs passed on a OnePlus 12 (CPH2573) running Android 16 (API 36), using th
 
 The OnePlus also reported no package battery estimate. The PSS values are two snapshots per run and do not measure peak memory.
 
+## Android 8.0 runtime smoke test
+
+Tested the minified `1.5.0-dev.3c93642` APK (version code 8) on the `ExpenseTracker_API_26` AVD with the Google APIs x86_64 image, 2 vCPUs, and 2 GB of RAM. The test used the isolated benchmark package with an empty ledger at first launch.
+
+| Check | Result |
+| --- | --- |
+| Install and launch | Passed. The APK installed and opened the empty ledger on API 26. |
+| Save a transaction | Passed. A synthetic $24.60 Education expense appeared in the ledger with one entry and the expected total. |
+| Apply a date filter | Passed. Today included the fresh expense. Editing its date to the previous day removed it from Today and reduced the filtered count to zero. |
+| Relaunch and verify persistence | Passed. After force-stopping and reopening the app, the ledger showed the expense with its edited date and original amount. |
+| Budget notification | Passed. Setting a $10 monthly budget produced an active limit alert on the `budget_alerts` notification channel. |
+
 ### Remaining measurements
 
-Battery consumption needs a longer workload on an unplugged phone. The API 26 installation and runtime checks remain open because an API 26 device or system image was unavailable. The measured runtime covers x86_64 and arm64-v8a.
+Battery consumption needs a longer workload on an unplugged phone.
