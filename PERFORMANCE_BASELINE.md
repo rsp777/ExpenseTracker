@@ -54,6 +54,22 @@ Database timings came from the non-debuggable seed APK with 100 samples per oper
 
 Cold-start percentiles use 20 launches per ledger size and measure time to first display. Each scroll run used eight swipes. The emulator did not report a package battery estimate for these short runs.
 
+### OnePlus 12
+
+Both runs passed on a OnePlus 12 (CPH2573) running Android 16 (API 36), using the arm64-v8a ABI and the same APKs as the emulator. Android reported 15,203 MiB of RAM. The phone was connected over USB and powered by the host.
+
+| Ledger rows | Rows in 30-day query | Save p50 / p95 / p99 (ms) | Query p50 / p95 / p99 (ms) |
+| ---: | ---: | --- | --- |
+| 10,000 | 840 | 3.22 / 7.67 / 12.29 | 22.56 / 45.86 / 54.00 |
+| 50,000 | 4,110 | 5.74 / 14.25 / 15.02 | 63.75 / 90.58 / 98.08 |
+
+| Ledger rows | Cold start p50 / p95 (ms) | Janky frames | Scroll frame p50 / p90 / p95 / p99 (ms) | PSS before / after scroll (kB) |
+| ---: | --- | --- | --- | --- |
+| 10,000 | 150 / 174 | 8 of 526 (1.52%) | 6 / 9 / 10 / 15 | 60,399 / 58,602 |
+| 50,000 | 139 / 155 | 9 of 521 (1.73%) | 6 / 10 / 11 / 16 | 144,869 / 87,648 |
+
+The OnePlus also reported no package battery estimate. The PSS values are two snapshots per run and do not measure peak memory.
+
 ### Remaining measurements
 
-Physical-device performance and battery consumption remain unmeasured. The API 26 installation and runtime checks also remain open because an API 26 device or system image was unavailable. The ABI audit verifies what the APK packages. The measured runtime uses x86_64.
+Battery consumption needs a longer workload on an unplugged phone. The API 26 installation and runtime checks remain open because an API 26 device or system image was unavailable. The measured runtime covers x86_64 and arm64-v8a.
