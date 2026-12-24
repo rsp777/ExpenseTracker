@@ -30,4 +30,19 @@ Both minified APKs were tested on the same Android 8.0 x86_64 AVD with 2 GB of R
 
 The optimized build rendered fewer janky frames and used less PSS at both ledger sizes in these runs. At 50,000 rows, the 95th-percentile scroll frame time moved from 24 ms to 15 ms. The startup p95 increased by 67 ms at 10,000 rows and fell by 59 ms at 50,000 rows. One measured pass per build and size leaves startup variance unresolved. The 50,000-row measurements were repeated after a clean emulator boot because an Android Settings crash dialog interrupted the earlier run.
 
+### Analytics query and first draw
+
+The existing `IndexedAnalyticsDeviceTest` benchmark ran on the same API 26 emulator using isolated debug builds. The baseline used #33's APK, whose Analytics screen matches `dev` at `6708b86`. The optimized APK used `88ef966`. Each run queried a 90-day range. Each row reports 20 samples after three warmups.
+
+| Synthetic rows | Build | Query p50 / p95 (ms) | First draw p50 / p95 (ms) |
+| ---: | --- | --- | --- |
+| 10,000 | Baseline | 99.84 / 193.09 | 86.64 / 131.50 |
+| 10,000 | Optimized | 78.05 / 193.77 | 69.05 / 121.75 |
+| 50,000 | Baseline | 107.07 / 113.86 | 53.19 / 75.82 |
+| 50,000 | Optimized | 105.97 / 111.29 | 49.55 / 71.61 |
+
+The test verified decimal totals at both sizes. It measures the first draw after assigning chart state. Chart selection recomposition still needs a separate measurement.
+
+### Storage capacity
+
 On API 26, `LedgerStorageDeviceTest` capped the SQLite page count in a disposable Room database. SQLite returned `SQLiteFullException`, the original transaction remained available, and the retry succeeded after restoring the page limit. A device-wide low-storage replay and repeat measurements on the original #31 device configurations remain pending.
