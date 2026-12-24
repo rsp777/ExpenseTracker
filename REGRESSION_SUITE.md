@@ -48,6 +48,8 @@ Record any failed and skipped tests separately. Use a OnePlus or another modern 
 
 Exercise the manual checks for actual notification delivery, fingerprint or screen-lock fallback, TalkBack and compact layouts, an external file round trip, and supported Android version upgrades. The isolated device suite does not require a production database. Verify an in-place release upgrade by checking the package ID, version code, installed signing certificate, app startup and access to existing data.
 
+For the core accessibility and privacy checks, use the [#33 audit checklist](ACCESSIBILITY_PRIVACY_AUDIT.md). `AppEntryPointRegressionDeviceTest` verifies the named edit action and separate Delete control on the isolated Home ledger. Run the Compose accessibility and UI Automator picker classes in separate instrumentation invocations on API 26.
+
 ## Indexed Analytics measurements
 
 The Android 15 (API 35) x86_64 emulator ran with 2,560 MiB of guest RAM. The isolated debug build queried a 90-day period in SQLite histories containing 10,000 and 50,000 synthetic transactions. Each row below reports 20 samples after three warmups. Query time includes Room and decimal aggregation. First draw measures the interval from assigning chart state on the main thread to the first Compose draw callback.

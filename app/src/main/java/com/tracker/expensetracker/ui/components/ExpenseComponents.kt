@@ -213,7 +213,7 @@ fun ExpenseItemCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClickLabel = stringResource(R.string.edit_expense_action), onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -235,7 +235,7 @@ fun ExpenseItemCard(
             ) {
                 Icon(
                     imageVector = expense.category.getIcon(),
-                    contentDescription = expense.category.displayName,
+                    contentDescription = null,
                     tint = Color(expense.category.colorHex),
                     modifier = Modifier.size(26.dp)
                 )
@@ -276,7 +276,7 @@ fun ExpenseItemCard(
                 )
                 IconButton(
                     onClick = { showDeleteConfirm = true },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
