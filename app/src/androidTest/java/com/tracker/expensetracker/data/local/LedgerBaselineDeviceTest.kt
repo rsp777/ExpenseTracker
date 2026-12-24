@@ -34,7 +34,7 @@ class LedgerBaselineDeviceTest {
             "The ledger benchmark replaces expenses only in the disposable baseline app."
         }
         check(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) {
-            "Build the minified release APK with gradle/ledger-baseline.init.gradle."
+            "Build the non-debuggable seed APK with -PledgerBaselineSeed=true."
         }
 
         val database = ExpenseDatabase.getInstance(context)
