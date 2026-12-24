@@ -95,4 +95,17 @@ On December 24, 2026, the OnePlus 12 ran the minified benchmark over wireless AD
 
 At the last recorded checkpoint, the whole-device charge counter had dropped by 80,000 µAh (80 mAh). Android reported no external power at each checkpoint.
 
-The run stopped at 18 min 45 s when automation could no longer confirm that the benchmark app had focus. It completed 19 filter cycles, four saves, and 78 scroll pairs. An end-of-run package estimate was unavailable, so app-specific battery consumption and the planned 30-minute measurement remain pending.
+The first run stopped at 18 min 45 s when automation could no longer confirm that the benchmark app had focus. It completed 19 filter cycles, four saves, and 78 scroll pairs. The first run captured no final package estimate.
+
+### Rerun with a final package reading
+
+The same minified APK started the second unplugged run with 50,004 ledger entries, including the four synthetic saves from the first run. Android reported no external power at the start, checkpoints, or interruption. The system brightness setting varied during the run.
+
+| Elapsed time | Battery level | Whole-device charge counter (µAh) | Cumulative Android package estimate (mAh) |
+| --- | ---: | ---: | ---: |
+| Start | 42% | 1,792,000 | 2.28 |
+| 6 min 23 s | 42% | 1,770,000 | |
+| 10 min 40 s | 41% | 1,754,000 | |
+| 13 min 41 s | 41% | 1,742,000 | 45.7 |
+
+The second run stopped when the benchmark app lost focus. It completed 14 filter cycles, three saves, and 45 scroll pairs. The whole-device charge counter fell by 50 mAh. Android's per-package estimate increased by approximately 43.4 mAh over the same interval. Both readings describe the measured interval. A continuous 30-minute run remains unverified. [Android battery diagnostics](https://developer.android.com/tools/dumpsys#battery)
