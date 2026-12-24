@@ -1,6 +1,6 @@
 # Ledger performance baseline
 
-Issue #31 records compatibility and performance evidence for the 1.6.0 roadmap. The production install and the benchmark use separate application IDs. The benchmark uses the release shrinker and resource shrinker, is signed with the local debug key, and contains synthetic data only.
+Issue #31 records compatibility and performance evidence for the 1.6.0 roadmap. The production install and the benchmark use separate application IDs. Both benchmark APKs use the local debug signing key and synthetic data. The UI benchmark uses release minification and resource shrinking.
 
 ## Android compatibility audit
 
@@ -17,8 +17,8 @@ Issue #31 records compatibility and performance evidence for the 1.6.0 roadmap. 
 Build the non-debuggable seed APK and its instrumentation runner, then build the minified APK.
 
 ```powershell
-.\gradlew.bat -I gradle/ledger-baseline.init.gradle -PledgerBaselineSeed=true :app:assembleRelease :app:assembleReleaseAndroidTest
-.\gradlew.bat -I gradle/ledger-baseline.init.gradle :app:assembleRelease
+.\gradlew.bat --project-cache-dir .gradle/ledger-baseline/seed-cache -I gradle/ledger-baseline.init.gradle -PledgerBaselineSeed=true :app:assembleRelease :app:assembleReleaseAndroidTest
+.\gradlew.bat --project-cache-dir .gradle/ledger-baseline/ui-cache -I gradle/ledger-baseline.init.gradle :app:assembleRelease
 ```
 
 The seed build uses the release dependency set with shrinking disabled so the instrumentation runner can load its shared classes. The second build uses release minification and resource shrinking. Both use the local debug signing key and the `com.tracker.expensetracker.baseline31qa` package. Results identify which build each metric came from.
@@ -36,4 +36,24 @@ The host script records Android's cold-launch `TotalTime` after a warm-up launch
 
 ## Measured results
 
-Measurements will be recorded per device and ledger size.
+### Low-memory emulator
+
+Both runs passed on the Android 15 (API 35) x86_64 Medium Phone AVD using source commit `3c93642`. The AVD used 2 vCPUs, host graphics, and 2.5 GiB of configured RAM (2,473 MiB visible to Android).
+
+| Ledger rows | Rows in 30-day query | Save p50 / p95 / p99 (ms) | Query p50 / p95 / p99 (ms) |
+| ---: | ---: | --- | --- |
+| 10,000 | 840 | 2.33 / 4.75 / 7.36 | 13.80 / 17.76 / 19.52 |
+| 50,000 | 4,110 | 2.55 / 7.44 / 9.63 | 34.61 / 45.18 / 60.55 |
+
+Database timings came from the non-debuggable seed APK with 100 samples per operation. The minified APK produced the UI measurements below from the same ledgers.
+
+| Ledger rows | Cold start p50 / p95 (ms) | Janky frames | Scroll frame p50 / p90 / p95 / p99 (ms) | PSS before / after scroll (kB) |
+| ---: | --- | --- | --- | --- |
+| 10,000 | 1,144 / 1,922 | 20 of 372 (5.38%) | 17 / 25 / 29 / 32 | 61,087 / 66,251 |
+| 50,000 | 1,042 / 1,256 | 20 of 374 (5.35%) | 16 / 23 / 26 / 32 | 74,731 / 96,403 |
+
+Cold-start percentiles use 20 launches per ledger size and measure time to first display. Each scroll run used eight swipes. The emulator did not report a package battery estimate for these short runs.
+
+### Remaining measurements
+
+Physical-device performance and battery consumption remain unmeasured. The API 26 installation and runtime checks also remain open because an API 26 device or system image was unavailable. The ABI audit verifies what the APK packages. The measured runtime uses x86_64.
