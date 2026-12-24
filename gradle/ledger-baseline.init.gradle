@@ -1,0 +1,20 @@
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin("com.android.application") {
+        def seed = project.providers.gradleProperty("ledgerBaselineSeed").orNull == "true"
+        def output = seed ? "seed-app" : "app"
+        project.layout.buildDirectory.set(project.rootProject.layout.projectDirectory.dir(".gradle/ledger-baseline/$output"))
+        project.extensions.getByName("androidComponents").finalizeDsl { android ->
+            android.defaultConfig.applicationId = "com.tracker.expensetracker.baseline31qa"
+            android.testBuildType = "release"
+            android.buildFeatures.resValues = true
+            android.buildTypes.getByName("release").with {
+                signingConfig = android.signingConfigs.getByName("debug")
+                resValue("string", "app_name", "Expense Tracker Ledger Benchmark")
+                if (seed) {
+                    minifyEnabled = false
+                    shrinkResources = false
+                }
+            }
+        }
+    }
+}
