@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -186,7 +187,7 @@ private fun MonthlyBars(
     var selectedIndex by rememberSaveable(points.first().period.toString(), points.last().period.toString()) {
         mutableIntStateOf(points.lastIndex)
     }
-    val max = points.maxOf { it.amount }
+    val max = remember(points) { points.maxOf { it.amount } }
     val active = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.onSurfaceVariant
     val track = MaterialTheme.colorScheme.surfaceVariant
@@ -248,7 +249,7 @@ private fun CategoryBreakdown(
 ) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = categories.firstOrNull { it.category.id == selectedId }
-    val circleWeights = categories.map { chartFraction(it.amount, total) }
+    val circleWeights = remember(categories, total) { categories.map { chartFraction(it.amount, total) } }
     val onArcSelected = { index: Int ->
         val id = categories[index].category.id
         selectedId = if (selectedId == id) null else id
@@ -353,10 +354,10 @@ private fun DailyTrend(
         mutableIntStateOf(points.lastIndex)
     }
     val selected = selectedIndex.coerceIn(points.indices)
-    val max = points.maxOf { it.amount }
+    val max = remember(points) { points.maxOf { it.amount } }
     val line = MaterialTheme.colorScheme.primary
     val guides = MaterialTheme.colorScheme.outlineVariant
-    val fractions = points.map { chartFraction(it.amount, max) }
+    val fractions = remember(points, max) { points.map { chartFraction(it.amount, max) } }
 
     val locale = LocalConfiguration.current.locales[0]
     val shortPattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")

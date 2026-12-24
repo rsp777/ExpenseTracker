@@ -24,7 +24,8 @@ data class ExpenseUiState(
     val isCategoryManagerVisible: Boolean = false,
     val isThemeDialogVisible: Boolean = false,
     val editingExpense: Expense? = null,
-    val userMessage: String? = null
+    val userMessage: String? = null,
+    val isExpenseStorageFull: Boolean = false
 ) {
     val hasActiveFilters: Boolean
         get() = filter != ExpenseFilter.ALL || selectedCategory != null || searchQuery.isNotBlank()

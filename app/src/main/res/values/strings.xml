@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Expense Tracker</string>
+    <string name="edit_expense_action">Edit expense</string>
     <string name="analytics_custom_dates">Custom dates</string>
     <string name="analytics_apply_dates">Apply dates</string>
     <string name="analytics_date_span">%1$s – %2$s</string>
@@ -23,7 +24,7 @@
     <string name="analytics_previous_day">Previous day</string>
     <string name="analytics_next_day">Next day</string>
     <string name="backup_title">Export and backup</string>
-    <string name="backup_csv_description">CSV files contain readable transaction data.</string>
+    <string name="backup_csv_description">CSV files contain readable transaction data. Share them only with people you choose.</string>
     <string name="backup_save_csv">Save transactions as CSV</string>
     <string name="backup_share_csv">Share transactions as CSV</string>
     <string name="backup_create">Create encrypted backup</string>
@@ -31,7 +32,7 @@
     <string name="backup_share_action">Share backup</string>
     <string name="backup_restore">Restore encrypted backup</string>
     <string name="backup_close">Close</string>
-    <string name="backup_create_help">Use at least %1$d characters. Keep this passphrase in a safe place. You’ll need it to restore your backup.</string>
+    <string name="backup_create_help">Use at least %1$d characters. Store your passphrase separately from your backup. If you lose it, you won’t be able to restore the backup.</string>
     <string name="backup_restore_help">Enter your passphrase to review this backup before restoring it.</string>
     <string name="backup_passphrase">Backup passphrase</string>
     <string name="backup_confirm_passphrase">Confirm passphrase</string>
@@ -158,6 +159,8 @@
         <item quantity="one">%d scheduled expense was added.</item>
         <item quantity="other">%d scheduled expenses were added.</item>
     </plurals>
+
+    <string name="expense_storage_full">Device storage is full. Free up space, then try saving again.</string>
 
     <plurals name="transaction_entries">
         <item quantity="one">%d entry</item>

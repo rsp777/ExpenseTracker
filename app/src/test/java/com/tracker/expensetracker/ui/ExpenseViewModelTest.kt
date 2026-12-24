@@ -1,5 +1,6 @@
 package com.tracker.expensetracker.ui
 
+import android.database.sqlite.SQLiteFullException
 import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.CustomAppTheme
 import com.tracker.expensetracker.domain.model.Expense
@@ -30,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -87,7 +89,7 @@ class ExpenseViewModelTest {
         )
         every { repository.getAllExpenses() } returns flowOf(expenses)
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -103,6 +105,57 @@ class ExpenseViewModelTest {
     }
 
     @Test
+    fun fullStorageKeepsExpenseEditorOpenAndAllowsRetry() = runTest(testDispatcher) {
+        every { repository.getAllExpenses() } returns flowOf(emptyList())
+        coEvery { repository.insertExpense(any()) } throws SQLiteFullException()
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+        viewModel.onOpenAddExpense()
+        val today = LocalDate.now()
+
+        viewModel.onSaveExpense("Coffee", 5.0, ExpenseCategory.FOOD, today, "")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isAddEditSheetOpen)
+        assertTrue(viewModel.uiState.value.isExpenseStorageFull)
+
+        coEvery { repository.insertExpense(any()) } returns 1L
+        viewModel.onSaveExpense("Coffee", 5.0, ExpenseCategory.FOOD, today, "")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isAddEditSheetOpen)
+        assertFalse(viewModel.uiState.value.isExpenseStorageFull)
+        coVerify(exactly = 2) { repository.insertExpense(any()) }
+    }
+
+    @Test
+    fun openingExpenseSheetReusesTheLedgerSummary() = runTest(testDispatcher) {
+        val expense = Expense(
+            id = 1,
+            title = "Coffee",
+            amount = 5.0,
+            category = ExpenseCategory.FOOD,
+            date = LocalDate.now()
+        )
+        every { repository.getAllExpenses() } returns flowOf(listOf(expense))
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+        advanceUntilIdle()
+        val summary = viewModel.uiState.value.summary
+        assertEquals(1, summary.totalCount)
+
+        viewModel.onOpenAddExpense()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isAddEditSheetOpen)
+        assertSame(summary, viewModel.uiState.value.summary)
+    }
+
+    @Test
     fun uiState_filtersByCategoryCorrectly() = runTest(testDispatcher) {
         val today = LocalDate.now()
         val expenses = listOf(
@@ -111,7 +164,7 @@ class ExpenseViewModelTest {
         )
         every { repository.getAllExpenses() } returns flowOf(expenses)
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -135,7 +188,7 @@ class ExpenseViewModelTest {
             Expense(id = 5, title = "Lunch", amount = 9.0, category = ExpenseCategory.FOOD, date = today)
         )
         every { repository.getAllExpenses() } returns flowOf(expenses)
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -171,7 +224,12 @@ class ExpenseViewModelTest {
             Expense(id = 4, title = "Dinner", amount = 16.0, category = ExpenseCategory.FOOD, date = nextDate)
         )
         every { repository.getAllExpenses() } returns flowOf(expenses)
-        viewModel = ExpenseViewModel(repository, preferencesRepository, currentDate = { today })
+        viewModel = ExpenseViewModel(
+            repository,
+            preferencesRepository,
+            currentDate = { today },
+            ledgerDispatcher = testDispatcher
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -210,7 +268,7 @@ class ExpenseViewModelTest {
             Expense(id = 2, title = "Taxi", amount = 8.0, category = ExpenseCategory.TRANSPORT, date = today.minusDays(1))
         )
         every { repository.getAllExpenses() } returns flowOf(expenses)
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -242,7 +300,7 @@ class ExpenseViewModelTest {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
         coEvery { repository.insertExpense(any()) } returns 1L
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -270,7 +328,7 @@ class ExpenseViewModelTest {
     @Test
     fun onSaveExpense_rejectsNonFiniteAndNonPositiveAmounts() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         viewModel.onOpenAddExpense()
 
         for (amount in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, -1.0)) {
@@ -285,7 +343,7 @@ class ExpenseViewModelTest {
     fun onSaveExpense_ignoresRepeatedSubmissionsForTheSameSheet() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
         coEvery { repository.insertExpense(any()) } returns 1L
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         viewModel.onOpenAddExpense()
         val date = LocalDate.now()
 
@@ -307,7 +365,7 @@ class ExpenseViewModelTest {
             savedExpenses.value = listOf(firstArg<Expense>())
         }
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -351,7 +409,7 @@ class ExpenseViewModelTest {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
         val expense = Expense(id = 10, title = "Gym", amount = 45.0, category = ExpenseCategory.HEALTH)
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -367,7 +425,7 @@ class ExpenseViewModelTest {
     fun onSelectCurrency_updatesCurrencyStateAndMessage() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -386,7 +444,7 @@ class ExpenseViewModelTest {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
         coEvery { repository.insertCategory(any()) } returns true
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -409,7 +467,7 @@ class ExpenseViewModelTest {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
         every { repository.getAllCategories() } returns flowOf(listOf(original))
         coEvery { repository.updateCategory(any()) } returns true
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -434,7 +492,7 @@ class ExpenseViewModelTest {
         )
         every { repository.getAllExpenses() } returns flowOf(expenses)
         every { repository.getAllCategories() } returns flowOf(listOf(archived))
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -451,7 +509,7 @@ class ExpenseViewModelTest {
     fun onSaveExpense_rejectsArchivedCategoryForNewExpense() = runTest(testDispatcher) {
         val archived = ExpenseCategory("TRAVEL", "Travel", 0xFF2E7D32, "Flight", isArchived = true)
         every { repository.getAllExpenses() } returns flowOf(emptyList())
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
 
         viewModel.onOpenAddExpense()
         viewModel.onSaveExpense("Train", 20.0, archived, LocalDate.now(), "")
@@ -464,7 +522,7 @@ class ExpenseViewModelTest {
     fun onSaveCategory_showsInsertConflictAndKeepsEditorOpen() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
         coEvery { repository.insertCategory(any()) } returns false
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -487,7 +545,7 @@ class ExpenseViewModelTest {
     fun onDeleteCategory_preventsDefaultCategoryDeletion() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -503,7 +561,7 @@ class ExpenseViewModelTest {
     fun onSelectTheme_updatesThemeStateAndMessage() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -521,7 +579,7 @@ class ExpenseViewModelTest {
     fun onSelectThemeMode_updatesThemeModeAndMessage() = runTest(testDispatcher) {
         every { repository.getAllExpenses() } returns flowOf(emptyList())
 
-        viewModel = ExpenseViewModel(repository, preferencesRepository)
+        viewModel = ExpenseViewModel(repository, preferencesRepository, ledgerDispatcher = testDispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
