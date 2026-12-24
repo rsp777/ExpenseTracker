@@ -1,5 +1,6 @@
 package com.tracker.expensetracker.ui
 
+import android.database.sqlite.SQLiteFullException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -15,11 +16,14 @@ import com.tracker.expensetracker.domain.model.ExpenseSummary
 import com.tracker.expensetracker.domain.model.ThemeMode
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.UserPreferencesRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,15 +52,14 @@ class ExpenseViewModel(
             _mode.value = mode
         }
     },
-    private val currentDate: () -> LocalDate = { LocalDate.now() }
+    private val currentDate: () -> LocalDate = { LocalDate.now() },
+    private val ledgerDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val _transactionFilters = MutableStateFlow(TransactionFilters())
     private val calendarDate = MutableStateFlow(currentDate())
 
-    // A new local date invalidates the selected relative filters.
-    private val filtersFlow = combine(_transactionFilters, calendarDate) { filters, _ -> filters }
-    private val _sheetState = MutableStateFlow<Pair<Boolean, Expense?>>(Pair(false, null))
+    private val _sheetState = MutableStateFlow<ExpenseEditor?>(null)
     private var isSavingExpense = false
     private val _isCurrencyDialogVisible = MutableStateFlow(false)
     private val _categoryEditor = MutableStateFlow<CategoryEditorState?>(null)
@@ -64,13 +67,19 @@ class ExpenseViewModel(
     private val _isThemeDialogVisible = MutableStateFlow(false)
     private val _userMessage = MutableStateFlow<String?>(null)
 
-    private val dataFlow = combine(
+    private val ledgerFlow = combine(
         repository.getAllExpenses(),
+        _transactionFilters,
+        calendarDate
+    ) { expenses, filters, today ->
+        val filteredExpenses = applyFilters(expenses, filters, today)
+        LedgerState(filteredExpenses, calculateSummary(filteredExpenses), filters)
+    }.flowOn(ledgerDispatcher)
+
+    private val preferencesFlow = combine(
         repository.getAllCategories(),
         preferencesRepository.selectedCurrency
-    ) { expenses, categories, currency ->
-        Triple(expenses, categories, currency)
-    }
+    ) { categories, currency -> categories to currency }
 
     private val themeFlow = combine(
         preferencesRepository.selectedTheme,
@@ -87,8 +96,7 @@ class ExpenseViewModel(
         _isThemeDialogVisible
     ) { sheetState, currencyVisible, categoryEditor, categoryManagerVisible, themeVisible ->
         DialogsState(
-            isAddEditSheetOpen = sheetState.first,
-            editingExpense = sheetState.second,
+            editor = sheetState,
             isCurrencyDialogVisible = currencyVisible,
             categoryEditor = categoryEditor,
             isCategoryManagerVisible = categoryManagerVisible,
@@ -97,16 +105,15 @@ class ExpenseViewModel(
     }
 
     val uiState: StateFlow<ExpenseUiState> = combine(
-        dataFlow,
+        ledgerFlow,
+        preferencesFlow,
         themeFlow,
-        filtersFlow,
         dialogsFlow,
         _userMessage
-    ) { data, themePair, filters, dialogs, message ->
-        val (allExpenses, categories, currency) = data
+    ) { ledger, preferences, themePair, dialogs, message ->
+        val (categories, currency) = preferences
         val (theme, mode) = themePair
-        val filteredExpenses = applyFilters(allExpenses, filters)
-        val summary = calculateSummary(filteredExpenses)
+        val (filteredExpenses, summary, filters) = ledger
         ExpenseUiState(
             expenses = filteredExpenses,
             summary = summary,
@@ -117,12 +124,13 @@ class ExpenseViewModel(
             currency = currency,
             theme = theme,
             themeMode = mode,
-            isAddEditSheetOpen = dialogs.isAddEditSheetOpen,
+            isAddEditSheetOpen = dialogs.editor != null,
+            isExpenseStorageFull = dialogs.editor?.storageFull == true,
             isCurrencyDialogVisible = dialogs.isCurrencyDialogVisible,
             categoryEditor = dialogs.categoryEditor,
             isCategoryManagerVisible = dialogs.isCategoryManagerVisible,
             isThemeDialogVisible = dialogs.isThemeDialogVisible,
-            editingExpense = dialogs.editingExpense,
+            editingExpense = dialogs.editor?.expense,
             userMessage = message
         )
     }.stateIn(
@@ -155,15 +163,15 @@ class ExpenseViewModel(
     }
 
     fun onOpenAddExpense() {
-        _sheetState.value = Pair(true, null)
+        _sheetState.value = ExpenseEditor()
     }
 
     fun onOpenEditExpense(expense: Expense) {
-        _sheetState.value = Pair(true, expense)
+        _sheetState.value = ExpenseEditor(expense)
     }
 
     fun onDismissSheet() {
-        _sheetState.value = Pair(false, null)
+        _sheetState.value = null
     }
 
     fun onOpenCurrencyDialog() {
@@ -296,9 +304,9 @@ class ExpenseViewModel(
         date: LocalDate,
         notes: String
     ) {
-        val sheet = _sheetState.value
-        val (isOpen, editingExpense) = sheet
-        if (!isOpen || isSavingExpense || title.isBlank() || !amount.isFinite() || amount <= 0.0) {
+        val sheet = _sheetState.value ?: return
+        val editingExpense = sheet.expense
+        if (isSavingExpense || title.isBlank() || !amount.isFinite() || amount <= 0.0) {
             return
         }
 
@@ -326,6 +334,10 @@ class ExpenseViewModel(
                     _userMessage.value = "Expense updated successfully"
                 }
                 if (_sheetState.value === sheet) onDismissSheet()
+            } catch (_: SQLiteFullException) {
+                _sheetState.update { current ->
+                    if (current === sheet) sheet.copy(storageFull = true) else current
+                }
             } finally {
                 isSavingExpense = false
             }
@@ -343,8 +355,11 @@ class ExpenseViewModel(
         _userMessage.value = null
     }
 
-    private fun applyFilters(expenses: List<Expense>, filters: TransactionFilters): List<Expense> {
-        val today = currentDate()
+    private fun applyFilters(
+        expenses: List<Expense>,
+        filters: TransactionFilters,
+        today: LocalDate
+    ): List<Expense> {
         val dateRange = when (filters.dateFilter) {
             ExpenseFilter.ALL -> null
             ExpenseFilter.TODAY -> today..today
@@ -381,15 +396,25 @@ class ExpenseViewModel(
         )
     }
 
+    private data class LedgerState(
+        val expenses: List<Expense>,
+        val summary: ExpenseSummary,
+        val filters: TransactionFilters
+    )
+
     private data class TransactionFilters(
         val dateFilter: ExpenseFilter = ExpenseFilter.ALL,
         val category: ExpenseCategory? = null,
         val query: String = "",
     )
 
+    private data class ExpenseEditor(
+        val expense: Expense? = null,
+        val storageFull: Boolean = false
+    )
+
     private data class DialogsState(
-        val isAddEditSheetOpen: Boolean = false,
-        val editingExpense: Expense? = null,
+        val editor: ExpenseEditor? = null,
         val isCurrencyDialogVisible: Boolean = false,
         val categoryEditor: CategoryEditorState? = null,
         val isCategoryManagerVisible: Boolean = false,

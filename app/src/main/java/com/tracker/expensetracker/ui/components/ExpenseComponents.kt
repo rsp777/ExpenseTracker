@@ -29,12 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tracker.expensetracker.BuildConfig
+import com.tracker.expensetracker.R
 import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.CustomAppTheme
 import com.tracker.expensetracker.domain.model.Expense
@@ -332,6 +334,7 @@ fun AddEditExpenseSheet(
     actionLabel: String? = null,
     dateLabel: String = "Date",
     isSaving: Boolean = false,
+    storageFull: Boolean = false,
     additionalFields: @Composable (LocalDate) -> Unit = {},
     onSave: (title: String, amount: Double, category: ExpenseCategory, date: LocalDate, notes: String) -> Unit,
 ) {
@@ -490,6 +493,13 @@ fun AddEditExpenseSheet(
                 maxLines = 3
             )
 
+            if (storageFull) {
+                Text(
+                    text = stringResource(R.string.expense_storage_full),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(

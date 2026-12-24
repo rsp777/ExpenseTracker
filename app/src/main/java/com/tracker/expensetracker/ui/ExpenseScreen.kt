@@ -303,6 +303,7 @@ internal fun ExpenseScreen(
             if (uiState.isAddEditSheetOpen) {
                 AddEditExpenseSheet(
                     expenseToEdit = uiState.editingExpense,
+                    storageFull = uiState.isExpenseStorageFull,
                     categories = uiState.categories,
                     currency = uiState.currency,
                     onDismiss = { viewModel.onDismissSheet() },

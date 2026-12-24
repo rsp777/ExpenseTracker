@@ -159,6 +159,8 @@
         <item quantity="other">%d scheduled expenses were added.</item>
     </plurals>
 
+    <string name="expense_storage_full">Device storage is full. Free up space, then try saving again.</string>
+
     <plurals name="transaction_entries">
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>

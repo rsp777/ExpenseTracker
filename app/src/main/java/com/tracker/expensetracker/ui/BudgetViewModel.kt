@@ -19,11 +19,15 @@ import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.UserPreferencesRepository
 import com.tracker.expensetracker.notifications.BudgetAlertWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.YearMonth
 
@@ -44,18 +48,27 @@ class BudgetViewModel(
 ) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
 
-    private val progress = combine(
-        month,
-        budgets.observeLimits(),
-        expenses.getAllExpenses(),
-        alertPreferences.thresholds,
-    ) { month, limits, entries, thresholds ->
-        BudgetUiState(
-            month = month,
-            progress = calculateBudgetProgress(month, limits, entries, thresholds),
-            alertThresholds = thresholds,
-        )
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val progress = combine(month, budgets.observeLimits(), alertPreferences.thresholds, ::BudgetInputs)
+        .flatMapLatest { (month, limits, thresholds) ->
+            if (limits.isEmpty()) {
+                flowOf(BudgetUiState(month = month, alertThresholds = thresholds))
+            } else {
+                expenses.getExpensesByDateRange(month.atDay(1), month.atEndOfMonth()).map { entries ->
+                    BudgetUiState(
+                        month = month,
+                        progress = calculateBudgetProgress(month, limits, entries, thresholds),
+                        alertThresholds = thresholds,
+                    )
+                }
+            }
+        }
+
+    private data class BudgetInputs(
+        val month: YearMonth,
+        val limits: List<BudgetLimit>,
+        val thresholds: BudgetAlertThresholds,
+    )
 
     val state = combine(progress, expenses.getAllCategories(), preferences.selectedCurrency) { budget, categories, currency ->
         budget.copy(categories = categories, currency = currency)
