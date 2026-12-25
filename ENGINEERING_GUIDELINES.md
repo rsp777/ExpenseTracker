@@ -80,9 +80,9 @@ Immediately after opening the PR, link it to the issue using GitHub’s **Develo
 
 1. Create a dedicated branch from `dev` through the issue's **Development** section before implementing the change. Include the issue number in the branch name, as in `dev-feat/14-ui-cleanup`.
 2. Commit locally and run `./gradlew :app:assembleDebug :app:testDebugUnitTest`. On Windows, use `.\gradlew.bat` with the same tasks. Verify the change on a device when appropriate. Ask for user approval before pushing the issue branch.
-3. When the user authorizes a merge into `dev`, open a pull request targeting `dev` and follow the issue-linking requirements above. A direct push to `dev` requires explicit user authorization.
-4. After the build and tests pass and the PR merges into `dev`, post the verification results on the issue, close it as completed, and move it to **Done** on the Kanban board.
-5. After verifying `dev`, ask for explicit approval before merging into or pushing to `main`. Once approved, check out `main`, run `git merge --no-ff dev --no-edit`, and push with `git push origin main`.
+3. Update `dev` and `main` through pull requests. The protected branches require the GitHub Actions **Build & Test Quality Gate** to pass.
+4. After an issue PR merges, post the verification results, close the linked issue as completed, and move it to **Done** on the Kanban board. Check the merged change against the README and GitHub Pages. Update affected feature descriptions, setup steps, release notes, and download links in a follow-up documentation PR.
+5. Open a promotion PR from `dev` to `main` after verifying `dev`. Obtain explicit approval for the `main` merge and wait for the required checks before merging.
 
 ---
 
@@ -107,7 +107,8 @@ Immediately after opening the PR, link it to the issue using GitHub’s **Develo
 - **Automated Tagging & APK Publishing (CI Gateway)**:
   1. A push to `main` runs the debug build and unit tests. The release job then uses the version in `app/build.gradle.kts`.
   2. For a new version, CI builds the release APK, signs it, and verifies the signing certificate before pushing the version tag and publishing the GitHub release. Download `ExpenseTracker-vX.Y.Z.apk` from the release's **Assets** section.
-  3. Rerun the workflow on the same revision to finish an interrupted publication. A push that reuses a version tagged at another commit leaves the existing release intact.
+  3. Rerun the workflow on the same revision to finish an interrupted publication. The **Android CI Quality Gateway** also supports manual dispatch from `main`. A push that reuses a version tagged at another commit leaves the existing release intact.
   4. Configure the Actions secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`. Set the Actions variable `RELEASE_CERT_SHA256` to the distribution certificate's SHA-256 digest. Store the keystore and passwords outside Git. Signing configuration must be present before a new release can publish.
   5. Keep the distribution signing key consistent across releases so users can install upgrades over existing copies. [Android app signing](https://developer.android.com/studio/publish/app-signing)
-  6. CI publishes the verified release APK to GitHub Packages under the same version tag. To publish or retry an existing APK, run **Publish APK to GitHub Packages** from `main` with its release tag. The package workflow verifies the release digest and distribution certificate, then pulls the package back and compares the APK.
+  6. After the GitHub Release is published, update the Pages release highlights and links in `gh-pages/docs`. Verify the live download goes straight to the signed APK for the latest release. Update the README release history and version references if any are still stale.
+  7. CI publishes the verified release APK to GitHub Packages under the same version tag. To publish or retry an existing APK, run **Publish APK to GitHub Packages** from `main` with its release tag. The package workflow verifies the release digest and distribution certificate, then pulls the package back and compares the APK.

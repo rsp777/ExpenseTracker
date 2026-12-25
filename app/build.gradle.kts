@@ -15,16 +15,17 @@ android {
     namespace = "com.tracker.expensetracker"
     compileSdk = 37
 
-    val baseVersionName = "1.5.0"
+    val baseVersionName = "1.6.0"
     val branch = runCatching { getGitOutput("rev-parse", "--abbrev-ref", "HEAD") }.getOrDefault("dev")
     val commitHash = runCatching { getGitOutput("rev-parse", "--short", "HEAD") }.getOrDefault("dev")
     val isReleaseBuild = when (branch) {
         "main" -> true
         "HEAD" -> {
-            val isMainPush = providers.environmentVariable("GITHUB_EVENT_NAME").orNull == "push" &&
+            val releaseEvent = providers.environmentVariable("GITHUB_EVENT_NAME").orNull
+            val isMainRelease = releaseEvent in setOf("push", "workflow_dispatch") &&
                 providers.environmentVariable("GITHUB_REF").orNull == "refs/heads/main"
             val releaseTag = "v$baseVersionName"
-            isMainPush || getGitOutput("tag", "--points-at", "HEAD", "--list", releaseTag) == releaseTag
+            isMainRelease || getGitOutput("tag", "--points-at", "HEAD", "--list", releaseTag) == releaseTag
         }
         else -> false
     }
@@ -35,7 +36,7 @@ android {
         minSdk = 26
         targetSdk = 37
 
-        versionCode = 8
+        versionCode = 9
         versionName = computedVersionName
 
         buildConfigField("String", "BASE_VERSION_NAME", "\"$baseVersionName\"")
