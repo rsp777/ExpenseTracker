@@ -5,14 +5,18 @@ on:
     branches:
       - main
       - dev
+  workflow_dispatch:
   pull_request:
     branches:
       - main
       - dev
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   quality-gate:
@@ -49,7 +53,7 @@ jobs:
   publish-release:
     name: Publish Signed Release APK
     needs: quality-gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,6 +77,12 @@ jobs:
             exit 1
           fi
 
+          version_code=$(sed -nE 's/^[[:space:]]*versionCode = ([1-9][0-9]*)[[:space:]]*$/\1/p' app/build.gradle.kts)
+          if [[ ! "$version_code" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Could not read the Android version code"
+            exit 1
+          fi
+
           tag="v$version"
           apk="ExpenseTracker-$tag.apk"
           if tagged_commit=$(git rev-parse --verify -q "refs/tags/$tag^{}") && [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
@@ -88,6 +98,7 @@ jobs:
 
           {
             echo "version=$version"
+            echo "version_code=$version_code"
             echo "apk=$apk"
             echo "publish=true"
           } >> "$GITHUB_OUTPUT"
@@ -110,6 +121,7 @@ jobs:
         if: steps.release.outputs.publish == 'true'
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.release.outputs.version_code }}
           APK_NAME: ${{ steps.release.outputs.apk }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -124,10 +136,10 @@ jobs:
           : "${RELEASE_CERT_SHA256:?Configure the RELEASE_CERT_SHA256 Actions variable}"
 
           apk_dir=app/build/outputs/apk/release
-          unsigned_apk=$(jq -er --arg version "$RELEASE_VERSION" '
+          unsigned_apk=$(jq -er --arg version "$RELEASE_VERSION" --argjson code "$RELEASE_VERSION_CODE" '
             select(.applicationId == "com.tracker.expensetracker" and .variantName == "release")
             | .elements
-            | select(length == 1 and .[0].versionName == $version)
+            | select(length == 1 and .[0].versionName == $version and .[0].versionCode == $code)
             | .[0].outputFile
           ' "$apk_dir/output-metadata.json")
           apksigner=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
@@ -172,15 +184,21 @@ jobs:
           fi
 
           apk="$RUNNER_TEMP/$APK_NAME"
+          latest_tag=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          mark_latest=true
+          if [[ "$latest_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
+             [[ "$(printf '%s\n' "$latest_tag" "$TAG_NAME" | sort -V | tail -n 1)" != "$TAG_NAME" ]]; then
+            mark_latest=false
+          fi
           if release=$(gh release view "$TAG_NAME" --json assets,isDraft 2>/dev/null); then
             if ! jq -e --arg apk "$APK_NAME" 'any(.assets[]; .name == $apk)' <<< "$release" >/dev/null; then
               gh release upload "$TAG_NAME" "$apk"
             fi
             if jq -e '.isDraft' <<< "$release" >/dev/null; then
-              gh release edit "$TAG_NAME" --draft=false
+              gh release edit "$TAG_NAME" --draft=false --latest="$mark_latest"
             fi
           else
-            gh release create "$TAG_NAME" "$apk" --verify-tag --title "$TAG_NAME" --generate-notes
+            gh release create "$TAG_NAME" "$apk" --verify-tag --title "$TAG_NAME" --generate-notes --latest="$mark_latest"
           fi
 
   publish-package:
