@@ -84,7 +84,7 @@ class DocumentPickerDeviceTest {
             ?: throw AssertionError("Expected to find $selector")
 
     private companion object {
-        const val WAIT_FOR_SYSTEM_UI_MS = 10_000L
+        const val WAIT_FOR_SYSTEM_UI_MS = 30_000L
         val DOCUMENT_PROVIDER: Pattern = Pattern.compile(".*\\.documentsui")
     }
 }

@@ -2,6 +2,51 @@
 
 The suite covers the app’s ten implemented GitHub issues. It uses the existing AppContainer for dependency injection, JUnit 4 and MockK for JVM checks, Room with isolated databases for persistence checks, and Compose with UI Automator for the app and Android system surfaces. The release-blocking launcher regression is tracked in [#21](https://github.com/rsp777/ExpenseTracker/issues/21).
 
+## v1.7.0 release gate
+
+The protected **Build & Test Quality Gate** requires the host checks and both device jobs on pull requests and on `main`. Host checks run lint, assemble the debug APK, and run the JVM suite. The `main` promotion and post-merge build also assemble a release candidate. Only the publishing job on `main` receives the signing credentials.
+
+Android 8.0 (API 26) and Android 15 (API 35) use separate x86_64 emulators. The gate installs the isolated regression APKs and runs migration, SQLite storage recovery, backup, recurring expense, accessibility, lifecycle, and picker checks in separate instrumentation invocations. Filter combinations, date changes, and locale behavior are also covered by the JVM and device tests described below. Each device job uploads a device profile and per-test logs.
+
+Reproduce the device gate with a disposable device. The shell scripts use Bash. On Windows, use Git Bash with `ANDROID_HOME` pointing to the SDK (convert it with `cygpath -u` if it is a Windows-style path).
+
+```bash
+./gradlew -I gradle/regression-device.init.gradle :app:assembleDebug :app:assembleDebugAndroidTest
+ANDROID_SERIAL=emulator-5554 bash gradle/run-release-device-gate.sh
+```
+
+### Signed upgrades
+
+Before publishing, CI downloads the most recent older stable release, verifies its APK digest, and checks a signed in-place upgrade and launch on API 26. The automated smoke check verifies install identity. Use a separate clean emulator for each source release when rehearsing with seeded data. Rehearse upgrades from the signed v1.5.0 and v1.6.0 APKs on API 26 and a modern Android device. Use the released APK asset for each source and the signed candidate APK. Keep the Gradle migration checks for older supported database schemas in the regular device gate.
+
+```bash
+export ANDROID_SERIAL=emulator-5554
+bash gradle/verify-signed-upgrade.sh prepare ExpenseTracker-v1.6.0.apk ExpenseTracker-v1.7.0.apk
+# In the installed previous version, add a synthetic expense, budget and recurring schedule.
+bash gradle/verify-signed-upgrade.sh upgrade ExpenseTracker-v1.6.0.apk ExpenseTracker-v1.7.0.apk
+```
+
+The script checks the distribution certificate, package name, increasing version code, APK checksums, and preserved install identity. After upgrade, confirm that the synthetic records and settings are visible. Reopen the app in airplane mode, exercise search and the date filters, then verify lifecycle recreation and the expected behavior with a different locale or time zone. Keep any real-device biometrics or credentials on the device.
+
+### Local verification
+
+Lint, JVM tests, and the debug and release builds passed for the v1.7.0 candidate (version code 10). All 26 device checks passed on a fresh API 26 emulator before the version bump.
+
+The local API 35 run passed 25 of 27 device checks. The encrypted backup picker and notification permission prompt remained unverified after a fresh isolated install. On both reruns, an Android System UI ANR dialog held focus. The hosted API 35 gate still needs to pass both checks.
+
+### API 26 rehearsal
+
+The signed v1.5.0 to v1.6.0 upgrade passed on the x86_64 Android 8.0 emulator. The installed version code increased from 8 to 9 and the UID and first install timestamp stayed the same. A synthetic expense for $34.25 remained visible after relaunch with no active default network. This rehearsal used published APKs.
+
+| APK | SHA-256 |
+| --- | --- |
+| v1.5.0 | `a6af32d48f57c2df38314e1f5787cf269ad88da4a416c1802bc9cd148d2ebc6b` |
+| v1.6.0 | `2bbfab5ec1cd7fd12c052610cd4abdca4d9a7be82d9df7c4a7969533db092269` |
+
+Both verified with the distribution certificate digest `4e6f5627b390e45f4fce0f2c609bd764117071023fefa0c2ef7abd61525a9db9`.
+
+Record the candidate commit, APK SHA-256, signing certificate digest, prior versions exercised, device models and Android versions, and any failed or unavailable checks. The publish job runs the signed upgrade smoke check before creating the tag. Complete the seeded upgrade and manual accessibility checks before declaring the release ready.
+
 ## Run the suite
 
 Run on Windows from the repository root. Use `./gradlew` with the same options on macOS or Linux.
