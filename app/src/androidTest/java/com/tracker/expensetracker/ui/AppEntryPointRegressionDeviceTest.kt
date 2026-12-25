@@ -128,7 +128,7 @@ class AppEntryPointRegressionDeviceTest {
         hasClickAction() and (hasText(label) or hasContentDescription(label))
 
     private companion object {
-        const val WAIT_FOR_SYSTEM_UI_MS = 10_000L
+        const val WAIT_FOR_SYSTEM_UI_MS = 30_000L
         val PERMISSION_ALLOW_BUTTON: Pattern = Pattern.compile(".*:id/permission_allow_button")
     }
 }

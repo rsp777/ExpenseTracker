@@ -47,6 +47,7 @@ private enum class BackupDialog { OPTIONS, CREATE, SHARE, RESTORE }
 @Composable
 fun DataBackupActions(viewModel: DataBackupViewModel) {
     val context = LocalContext.current
+    val backupTitle = stringResource(R.string.backup_title)
     val state by viewModel.state.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<BackupDialog?>(null) }
     var restoreSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -80,7 +81,7 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = document.mimeType
             putExtra(Intent.EXTRA_STREAM, document.uri)
-            clipData = ClipData.newRawUri(context.getString(R.string.backup_title), document.uri)
+            clipData = ClipData.newRawUri(backupTitle, document.uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
@@ -93,7 +94,7 @@ fun DataBackupActions(viewModel: DataBackupViewModel) {
     IconButton(onClick = { dialog = BackupDialog.OPTIONS }) {
         Icon(
             Icons.Default.SaveAlt,
-            contentDescription = stringResource(R.string.backup_title),
+            contentDescription = backupTitle,
         )
     }
 
