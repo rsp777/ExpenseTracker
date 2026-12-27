@@ -73,10 +73,10 @@ class DocumentPickerDeviceTest {
         val picker = By.pkg(DOCUMENT_PROVIDER)
         waitForControl(picker)
         device.waitForIdle()
-        device.executeShellCommand("input keyevent KEYCODE_BACK")
-        waitForControl(By.pkg(appPackage).text("Export and backup"))
+        assertTrue("Android should dispatch Back to the document picker.", device.pressBack())
         assertTrue("The document picker should close after one Back press.",
             device.wait(Until.gone(picker), WAIT_FOR_SYSTEM_UI_MS))
+        waitForControl(By.pkg(appPackage).text("Export and backup"))
     }
 
     private fun waitForControl(selector: BySelector): UiObject2 =

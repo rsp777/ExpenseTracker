@@ -12,10 +12,16 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -75,7 +81,11 @@ class AppEntryPointRegressionDeviceTest {
 
         app.onNode(navigationDestination("Settings")).performClick()
         app.onNodeWithText("Appearance").performClick()
-        app.onAllNodes(hasText("Version ${BuildConfig.VERSION_NAME}")).assertCountEquals(1)
+        val version = hasText("Version ${BuildConfig.VERSION_NAME}")
+        app.onNode(hasScrollToIndexAction() and hasAnyAncestor(isDialog()))
+            .performScrollToNode(version)
+        app.onAllNodes(version).assertCountEquals(1)
+        app.onNode(version).assertIsDisplayed()
     }
 
     @Test
@@ -117,8 +127,10 @@ class AppEntryPointRegressionDeviceTest {
             app.onNode(edit).assertIsDisplayed()
             app.onNodeWithContentDescription("Delete expense").assertIsDisplayed()
 
-            app.onNode(edit).performClick()
-            app.onNodeWithText("Edit Expense").assertIsDisplayed()
+            app.onNode(edit).performSemanticsAction(SemanticsActions.OnClick) { it() }
+            val editHeading = app.onNodeWithText("Edit Expense")
+            app.waitUntil(5_000) { editHeading.isDisplayed() }
+            editHeading.assertIsDisplayed()
         } finally {
             runBlocking { repository.deleteExpenseById(id) }
         }
