@@ -1,6 +1,9 @@
 package com.tracker.expensetracker.ui
 
-import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -19,7 +22,7 @@ import java.util.regex.Pattern
 @RunWith(AndroidJUnit4::class)
 class DocumentPickerDeviceTest {
     @get:Rule
-    val activity = ActivityScenarioRule(MainActivity::class.java)
+    val app = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val device get() = UiDevice.getInstance(instrumentation)
@@ -73,10 +76,12 @@ class DocumentPickerDeviceTest {
         val picker = By.pkg(DOCUMENT_PROVIDER)
         waitForControl(picker)
         device.waitForIdle()
-        assertTrue("Android should dispatch Back to the document picker.", device.pressBack())
+        device.executeShellCommand("input keyevent KEYCODE_BACK")
         assertTrue("The document picker should close after one Back press.",
             device.wait(Until.gone(picker), WAIT_FOR_SYSTEM_UI_MS))
-        waitForControl(By.pkg(appPackage).text("Export and backup"))
+        val backupControls = app.onNodeWithText("Export and backup")
+        app.waitUntil(WAIT_FOR_SYSTEM_UI_MS) { backupControls.isDisplayed() }
+        backupControls.assertIsDisplayed()
     }
 
     private fun waitForControl(selector: BySelector): UiObject2 =
