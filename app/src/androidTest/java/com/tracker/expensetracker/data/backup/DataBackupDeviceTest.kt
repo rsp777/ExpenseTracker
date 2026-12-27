@@ -29,9 +29,12 @@ import com.tracker.expensetracker.domain.model.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -257,7 +260,7 @@ class DataBackupDeviceTest {
         try {
             block(source, target, Document(file, uri, password))
         } finally {
-            scope.cancel()
+            withContext(NonCancellable) { scope.coroutineContext.job.cancelAndJoin() }
             source.db.close()
             target.db.close()
             file.delete()
