@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.tracker.expensetracker.R
 import com.tracker.expensetracker.domain.model.AppCurrency
 import com.tracker.expensetracker.domain.model.ForecastMethod
+import com.tracker.expensetracker.domain.model.forecastHistoryMonths
 import com.tracker.expensetracker.domain.model.forecastHorizons
 import java.math.BigDecimal
 import java.math.MathContext
@@ -123,18 +124,24 @@ internal fun ForecastScreen(
                         validation.evaluatedMonths, currency.format(validation.selected.meanAbsoluteError),
                         currency.format(validation.lastMonthBaseline.meanAbsoluteError)),
                 )
+            }
+        }
+        val showHistoryAction = forecast.completeMonths > 0 || forecast.partialHistoryMonth != null ||
+            forecast.categories.isNotEmpty()
+        if (showHistoryAction) {
+            item {
                 TextButton(onClick = { showHistory = !showHistory }) {
                     Text(stringResource(if (showHistory) R.string.forecast_hide_history else R.string.forecast_show_history))
                 }
             }
             if (showHistory) {
-                items(12) { index ->
+                items(forecastHistoryMonths) { index ->
                     val month = forecast.firstHistoryMonth.plusMonths(index.toLong())
-                    val available = forecast.categories.mapNotNull { it.history[index] }
+                    val total = forecast.historicalTotal(index)
                     val amount = when {
                         month == forecast.partialHistoryMonth -> stringResource(R.string.forecast_partial_history)
-                        available.isEmpty() -> stringResource(R.string.forecast_unrecorded)
-                        else -> currency.format(available.fold(BigDecimal.ZERO, BigDecimal::add))
+                        total == null -> stringResource(R.string.forecast_unrecorded)
+                        else -> currency.format(total)
                     }
                     Text(stringResource(R.string.forecast_value_row, monthFormat.format(month), amount))
                 }

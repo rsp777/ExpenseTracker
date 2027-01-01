@@ -57,12 +57,20 @@ internal data class SpendingForecast(
     val completeMonths: Int,
     val categories: List<ForecastCategory>,
 ) {
+    fun historicalTotal(index: Int): BigDecimal? {
+        if (index !in (forecastHistoryMonths - completeMonths) until forecastHistoryMonths) return null
+        return categories.fold(BigDecimal.ZERO) { sum, category ->
+            sum + (category.history[index] ?: BigDecimal.ZERO)
+        }
+    }
+
     fun total(horizon: Int): BigDecimal =
         categories.fold(BigDecimal.ZERO) { sum, category ->
             sum + category.estimates.take(horizon).fold(BigDecimal.ZERO, BigDecimal::add)
         }
 }
 
+internal const val forecastHistoryMonths = 12
 internal val forecastHorizons = listOf(1, 3, 6, 12)
 
 internal fun buildSpendingForecast(
@@ -73,7 +81,7 @@ internal fun buildSpendingForecast(
     historicalPostings: Map<Long, Set<LocalDate>> = emptyMap(),
 ): SpendingForecast {
     val current = YearMonth.from(today)
-    val firstHistory = current.minusMonths(12)
+    val firstHistory = current.minusMonths(forecastHistoryMonths.toLong())
     val firstForecast = current.plusMonths(1)
     val forecastLength = forecastHorizons.last()
     val forecastStart = firstForecast.atDay(1)
@@ -82,7 +90,7 @@ internal fun buildSpendingForecast(
     val firstRecordedDate = past.minOfOrNull { it.date }
     val partialHistoryMonth = firstRecordedDate?.takeIf { it.dayOfMonth != 1 }?.let(YearMonth::from)
     val firstCompleteMonth = partialHistoryMonth?.plusMonths(1) ?: firstRecordedDate?.let(YearMonth::from)
-    val historicalMonths = (0L until 12L).map(firstHistory::plusMonths)
+    val historicalMonths = (0 until forecastHistoryMonths).map { firstHistory.plusMonths(it.toLong()) }
     val recentPast = past.filter { expense ->
         val month = YearMonth.from(expense.date)
         firstCompleteMonth != null && month >= maxOf(firstHistory, firstCompleteMonth)

@@ -27,6 +27,19 @@ class SpendingForecastTest {
     }
 
     @Test
+    fun completeMonthsWithZeroSpendingAreAvailableWithoutForecastCategories() {
+        val forecast = buildSpendingForecast(
+            listOf(expense(4, 30, 10.0)), emptyList(), today, ForecastMethod.MOVING_AVERAGE,
+        )
+
+        assertEquals(emptyList<ForecastCategory>(), forecast.categories)
+        assertEquals(YearMonth.of(2027, 4), forecast.partialHistoryMonth)
+        assertEquals(null, forecast.historicalTotal(9))
+        assertEquals(BigDecimal.ZERO, forecast.historicalTotal(10))
+        assertEquals(BigDecimal.ZERO, forecast.historicalTotal(11))
+    }
+
+    @Test
     fun firstPartialMonthDoesNotCountAsCompleteHistoryOrReduceTheEstimate() {
         val forecast = buildSpendingForecast(
             listOf(expense(4, 30, 10.0), expense(5, 1, 300.0), expense(6, 1, 300.0)),

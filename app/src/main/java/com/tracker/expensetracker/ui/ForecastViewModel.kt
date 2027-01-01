@@ -13,6 +13,7 @@ import com.tracker.expensetracker.domain.model.ForecastMethod
 import com.tracker.expensetracker.domain.model.SpendingForecast
 import com.tracker.expensetracker.domain.model.backtest
 import com.tracker.expensetracker.domain.model.buildSpendingForecast
+import com.tracker.expensetracker.domain.model.forecastHistoryMonths
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.RecurringExpenseRepository
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,7 @@ internal class ForecastViewModel(
 
     val state = today.flatMapLatest { date ->
         val month = YearMonth.from(date)
-        val postings = recurring.observeHistoricalPostings(month.minusMonths(12).atDay(1), month.atDay(1))
+        val postings = recurring.observeHistoricalPostings(month.minusMonths(forecastHistoryMonths.toLong()).atDay(1), month.atDay(1))
         combine(expenses.getAllExpenses(), recurring.observeSchedules(), postings, method) {
             records, schedules, historicalPostings, name ->
             val selected = ForecastMethod.entries.firstOrNull { it.name == name } ?: ForecastMethod.MOVING_AVERAGE
