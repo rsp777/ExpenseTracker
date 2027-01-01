@@ -15,6 +15,11 @@ class RecurringExpenseRepositoryImpl(private val database: ExpenseDatabase) : Re
 
     override fun observeSchedules() = schedules.observeSchedules().map { rows -> rows.map { it.toDomain() } }
 
+    override fun observeLatestHistoricalPostings(start: LocalDate, endExclusive: LocalDate) =
+        schedules.observeLatestHistoricalPostings(start, endExclusive).map { postings ->
+            postings.associate { it.scheduleId to it.occurrenceDate }
+        }
+
     override suspend fun save(id: Long?, details: RecurringExpenseDetails, today: LocalDate): Boolean =
         database.withTransaction {
             require(details.title.isNotBlank() && details.amount.isFinite() && details.amount > 0)

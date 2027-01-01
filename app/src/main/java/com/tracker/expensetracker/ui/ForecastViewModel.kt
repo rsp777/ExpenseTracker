@@ -16,12 +16,15 @@ import com.tracker.expensetracker.domain.model.buildSpendingForecast
 import com.tracker.expensetracker.domain.repository.ExpenseRepository
 import com.tracker.expensetracker.domain.repository.RecurringExpenseRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
+import java.time.YearMonth
 
 internal data class ForecastUiState(
     val method: ForecastMethod,
@@ -29,6 +32,7 @@ internal data class ForecastUiState(
     val backtest: ForecastBacktest?,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class ForecastViewModel(
     expenses: ExpenseRepository,
     recurring: RecurringExpenseRepository,
@@ -37,11 +41,15 @@ internal class ForecastViewModel(
     private val today = MutableStateFlow(LocalDate.now())
     private val method = savedState.getStateFlow(METHOD, ForecastMethod.MOVING_AVERAGE.name)
 
-    val state = combine(expenses.getAllExpenses(), recurring.observeSchedules(), today, method) {
-        records, schedules, date, name ->
-        val selected = ForecastMethod.entries.firstOrNull { it.name == name } ?: ForecastMethod.MOVING_AVERAGE
-        val forecast = buildSpendingForecast(records, schedules, date, selected)
-        ForecastUiState(selected, forecast, forecast.backtest(selected))
+    val state = today.flatMapLatest { date ->
+        val month = YearMonth.from(date)
+        val postings = recurring.observeLatestHistoricalPostings(month.minusMonths(12).atDay(1), month.atDay(1))
+        combine(expenses.getAllExpenses(), recurring.observeSchedules(), postings, method) {
+            records, schedules, historicalPostings, name ->
+            val selected = ForecastMethod.entries.firstOrNull { it.name == name } ?: ForecastMethod.MOVING_AVERAGE
+            val forecast = buildSpendingForecast(records, schedules, date, selected, historicalPostings)
+            ForecastUiState(selected, forecast, forecast.backtest(selected))
+        }
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), null)
 

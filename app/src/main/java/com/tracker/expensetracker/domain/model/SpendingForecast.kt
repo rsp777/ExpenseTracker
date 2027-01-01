@@ -69,6 +69,7 @@ internal fun buildSpendingForecast(
     schedules: List<RecurringExpense>,
     today: LocalDate,
     method: ForecastMethod,
+    historicalPostings: Map<Long, LocalDate> = emptyMap(),
 ): SpendingForecast {
     val current = YearMonth.from(today)
     val firstHistory = current.minusMonths(12)
@@ -97,26 +98,31 @@ internal fun buildSpendingForecast(
             if (firstRecorded == null || month < firstRecorded) null else totals[month] ?: BigDecimal.ZERO
         }
         val upcoming = MutableList(forecastLength) { BigDecimal.ZERO }
+        val newSchedules = MutableList(forecastLength) { BigDecimal.ZERO }
         for (entry in recordedFuture) {
             val index = ChronoUnit.MONTHS.between(firstForecast, YearMonth.from(entry.date)).toInt()
             upcoming[index] += BigDecimal.valueOf(entry.amount)
         }
         for (schedule in planned) {
             val details = schedule.details
+            val representedInHistory = historicalPostings[schedule.id]?.let { posted ->
+                posted >= firstHistory.atDay(1) && posted < current.atDay(1)
+            } == true
+            val monthlyCosts = if (representedInHistory) upcoming else newSchedules
             val first = details.cadence.firstOnOrAfter(details.startDate, maxOf(forecastStart, schedule.nextDate))
             generateSequence(first) { details.cadence.firstOnOrAfter(details.startDate, it.plusDays(1)) }
                 .takeWhile { it < forecastEnd && (details.endDate == null || it <= details.endDate) }
                 .forEach { date ->
                     val index = ChronoUnit.MONTHS.between(firstForecast, YearMonth.from(date)).toInt()
-                    upcoming[index] += BigDecimal.valueOf(details.amount)
+                    monthlyCosts[index] += BigDecimal.valueOf(details.amount)
                 }
         }
         val observed = history.filterNotNull()
         val estimates = upcoming.mapIndexed { index, known ->
-            // The baseline already includes past recurring spending. Use known costs as a floor.
-            method.estimate(observed, index + 2).max(known).money()
+            (method.estimate(observed, index + 2).max(known) + newSchedules[index]).money()
         }
-        ForecastCategory(category, history, estimates, upcoming.map { it.money() })
+        val knownCosts = upcoming.zip(newSchedules) { continuing, new -> (continuing + new).money() }
+        ForecastCategory(category, history, estimates, knownCosts)
     }.sortedBy { it.category.forecastId() }
     return SpendingForecast(
         firstHistory, firstForecast,

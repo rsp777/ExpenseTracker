@@ -37,11 +37,28 @@ class SpendingForecastTest {
         val forecast = buildSpendingForecast(
             listOf(expense(6, 1, 30.0).copy(category = food.copy(id = "food", displayName = "Meals"))),
             listOf(schedule, schedule.copy(id = 2, paused = true)),
-            today, ForecastMethod.LAST_MONTH,
+            today, ForecastMethod.LAST_MONTH, historicalPostings = mapOf(1L to LocalDate.of(2027, 6, 1)),
         )
         val category = forecast.categories.single()
         assertEquals(listOf(decimal("20.00"), decimal("20.00"), decimal("0.00")), category.scheduled.take(3))
         assertEquals(decimal("90.00"), forecast.total(3))
+    }
+
+    @Test
+    fun newRecurringCostAddsToTheBaselineWithoutAddingContinuingCostTwice() {
+        val start = LocalDate.of(2027, 8, 1)
+        val continuing = RecurringExpense(
+            1, RecurringExpenseDetails("Existing", 20.0, food, today.minusMonths(3), "", RecurrenceCadence.MONTHLY),
+            start, paused = false,
+        )
+        val new = continuing.copy(id = 2, details = continuing.details.copy(title = "New", amount = 30.0, startDate = start))
+        val forecast = buildSpendingForecast(
+            listOf(expense(4, 1, 100.0), expense(5, 1, 100.0), expense(6, 1, 100.0)),
+            listOf(continuing, new), today, ForecastMethod.MOVING_AVERAGE,
+            historicalPostings = mapOf(1L to LocalDate.of(2027, 6, 1)),
+        )
+        assertEquals(decimal("130.00"), forecast.total(1))
+        assertEquals(decimal("50.00"), forecast.categories.single().scheduled.first())
     }
 
     @Test

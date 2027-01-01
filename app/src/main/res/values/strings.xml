@@ -171,7 +171,7 @@
     <string name="forecast_scope">Estimates start next month and use recorded complete months. The current month is excluded.</string>
     <string name="forecast_empty">Add expenses in a complete month or plan recurring expenses to see a forecast.</string>
     <string name="forecast_sparse">Fewer than three months of history. Estimates may change substantially as you add records.</string>
-    <string name="forecast_schedule_floor">Known future costs set a minimum for each category. Historical spending already includes past recurring payments.</string>
+    <string name="forecast_schedule_floor">New recurring costs are added to the estimate. Continuing recurring costs set a minimum because past payments may already be in the history.</string>
     <string name="forecast_total">Estimated spending %1$s</string>
     <string name="forecast_value_row">%1$s · %2$s</string>
     <string name="forecast_categories">By category</string>
