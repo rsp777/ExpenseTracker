@@ -27,6 +27,20 @@ class SpendingForecastTest {
     }
 
     @Test
+    fun firstPartialMonthDoesNotCountAsCompleteHistoryOrReduceTheEstimate() {
+        val forecast = buildSpendingForecast(
+            listOf(expense(4, 30, 10.0), expense(5, 1, 300.0), expense(6, 1, 300.0)),
+            emptyList(), today, ForecastMethod.MOVING_AVERAGE,
+        )
+
+        assertEquals(YearMonth.of(2027, 4), forecast.partialHistoryMonth)
+        assertEquals(2, forecast.completeMonths)
+        assertEquals(listOf(null, decimal("300.0"), decimal("300.0")),
+            forecast.categories.single().history.takeLast(3))
+        assertEquals(decimal("300.00"), forecast.total(1))
+    }
+
+    @Test
     fun renamedCategoriesRetainHistoryAndKnownSchedulesAreNotAddedToHistoricalBaseline() {
         val start = LocalDate.of(2027, 7, 31)
         val schedule = RecurringExpense(

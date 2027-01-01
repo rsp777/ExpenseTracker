@@ -129,11 +129,14 @@ internal fun ForecastScreen(
             }
             if (showHistory) {
                 items(12) { index ->
+                    val month = forecast.firstHistoryMonth.plusMonths(index.toLong())
                     val available = forecast.categories.mapNotNull { it.history[index] }
-                    val amount = if (available.isEmpty()) stringResource(R.string.forecast_unrecorded)
-                        else currency.format(available.fold(BigDecimal.ZERO, BigDecimal::add))
-                    Text(stringResource(R.string.forecast_value_row,
-                        monthFormat.format(forecast.firstHistoryMonth.plusMonths(index.toLong())), amount))
+                    val amount = when {
+                        month == forecast.partialHistoryMonth -> stringResource(R.string.forecast_partial_history)
+                        available.isEmpty() -> stringResource(R.string.forecast_unrecorded)
+                        else -> currency.format(available.fold(BigDecimal.ZERO, BigDecimal::add))
+                    }
+                    Text(stringResource(R.string.forecast_value_row, monthFormat.format(month), amount))
                 }
             }
         }

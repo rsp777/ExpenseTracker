@@ -180,6 +180,7 @@
     <string name="forecast_show_history">Show monthly history</string>
     <string name="forecast_hide_history">Hide monthly history</string>
     <string name="forecast_unrecorded">No records yet</string>
+    <string name="forecast_partial_history">Partial starting month, excluded</string>
     <string name="forecast_last_month">Last month</string>
     <string name="forecast_moving_average">Moving average</string>
     <string name="forecast_weighted_average">Weighted average</string>

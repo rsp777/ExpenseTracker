@@ -53,6 +53,7 @@ internal data class ForecastCategory(
 internal data class SpendingForecast(
     val firstHistoryMonth: YearMonth,
     val firstForecastMonth: YearMonth,
+    val partialHistoryMonth: YearMonth?,
     val completeMonths: Int,
     val categories: List<ForecastCategory>,
 ) {
@@ -78,9 +79,14 @@ internal fun buildSpendingForecast(
     val forecastStart = firstForecast.atDay(1)
     val forecastEnd = firstForecast.plusMonths(forecastLength.toLong()).atDay(1)
     val past = expenses.filter { it.date < current.atDay(1) && it.amount.isFinite() && it.amount > 0 }
-    val firstRecorded = past.minOfOrNull { YearMonth.from(it.date) }
+    val firstRecordedDate = past.minOfOrNull { it.date }
+    val partialHistoryMonth = firstRecordedDate?.takeIf { it.dayOfMonth != 1 }?.let(YearMonth::from)
+    val firstCompleteMonth = partialHistoryMonth?.plusMonths(1) ?: firstRecordedDate?.let(YearMonth::from)
     val historicalMonths = (0L until 12L).map(firstHistory::plusMonths)
-    val recentPast = past.filter { it.date >= firstHistory.atDay(1) }.groupBy { it.category.forecastId() }
+    val recentPast = past.filter { expense ->
+        val month = YearMonth.from(expense.date)
+        firstCompleteMonth != null && month >= maxOf(firstHistory, firstCompleteMonth)
+    }.groupBy { it.category.forecastId() }
     val future = schedules.filter { !it.paused && !it.isComplete && it.details.amount.isFinite() && it.details.amount > 0 }
         .groupBy { it.details.category.forecastId() }
     val knownExpenses = expenses.filter { it.date >= forecastStart && it.date < forecastEnd && it.amount.isFinite() && it.amount > 0 }
@@ -95,7 +101,7 @@ internal fun buildSpendingForecast(
             entries.fold(BigDecimal.ZERO) { sum, entry -> sum + BigDecimal.valueOf(entry.amount) }
         }
         val history = historicalMonths.map { month ->
-            if (firstRecorded == null || month < firstRecorded) null else totals[month] ?: BigDecimal.ZERO
+            if (firstCompleteMonth == null || month < firstCompleteMonth) null else totals[month] ?: BigDecimal.ZERO
         }
         val upcoming = MutableList(forecastLength) { BigDecimal.ZERO }
         val newSchedules = MutableList(forecastLength) { BigDecimal.ZERO }
@@ -106,7 +112,8 @@ internal fun buildSpendingForecast(
         for (schedule in planned) {
             val details = schedule.details
             val representedInHistory = historicalPostings[schedule.id]?.let { posted ->
-                posted >= firstHistory.atDay(1) && posted < current.atDay(1)
+                firstCompleteMonth != null &&
+                    posted >= maxOf(firstHistory, firstCompleteMonth).atDay(1) && posted < current.atDay(1)
             } == true
             val monthlyCosts = if (representedInHistory) upcoming else newSchedules
             val first = details.cadence.firstOnOrAfter(details.startDate, maxOf(forecastStart, schedule.nextDate))
@@ -125,8 +132,8 @@ internal fun buildSpendingForecast(
         ForecastCategory(category, history, estimates, knownCosts)
     }.sortedBy { it.category.forecastId() }
     return SpendingForecast(
-        firstHistory, firstForecast,
-        historicalMonths.count { firstRecorded != null && it >= firstRecorded },
+        firstHistory, firstForecast, partialHistoryMonth,
+        historicalMonths.count { firstCompleteMonth != null && it >= firstCompleteMonth },
         categories,
     )
 }
