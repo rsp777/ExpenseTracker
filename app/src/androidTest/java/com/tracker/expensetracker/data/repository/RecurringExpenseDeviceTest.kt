@@ -62,6 +62,20 @@ class RecurringExpenseDeviceTest {
     }
 
     @Test
+    fun forecastPostingHistoryReturnsTheOccurrencesInsideTheRequestedWindow() = runBlocking {
+        withDatabase { _, repository ->
+            assertTrue(repository.save(null, template, firstDate))
+            val march = LocalDate.of(2026, 3, 31)
+            assertEquals(3, repository.postDueExpenses(march))
+            val id = repository.observeSchedules().first().single().id
+
+            val history = repository.observeHistoricalPostings(firstDate, march.withDayOfMonth(1)).first()
+            assertEquals(mapOf(id to setOf(firstDate, LocalDate.of(2026, 2, 28))), history)
+            assertTrue(repository.observeHistoricalPostings(march.plusDays(1), march.plusMonths(1)).first().isEmpty())
+        }
+    }
+
+    @Test
     fun pauseResumeEditAndCancelManageFutureEntries() = runBlocking {
         withDatabase { db, repository ->
             val daily = template.copy(cadence = RecurrenceCadence.DAILY)
