@@ -1,12 +1,12 @@
 # Expense Tracker
 
 [![Latest release](https://img.shields.io/github/v/release/rsp777/ExpenseTracker)](https://github.com/rsp777/ExpenseTracker/releases/latest)
-[![Development version](https://img.shields.io/badge/Dev-v1.7.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
+[![Development version](https://img.shields.io/badge/Dev-v1.8.0-orange.svg)](https://github.com/rsp777/ExpenseTracker/tree/dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-green.svg)](README.md)
 
 Expense Tracker is an offline-first Android app for recording expenses and reviewing spending. It uses Jetpack Compose, Material 3, and Room.
 
-The v1.7.0 build uses Android version code `10`. Builds from `dev` use `1.7.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
+The v1.8.0 build uses Android version code `11`. Builds from `dev` use `1.8.0-dev.<commit>`. Open **Settings**, then **Appearance**, and scroll to the bottom to check the installed version. Published releases are listed on [GitHub Releases](https://github.com/rsp777/ExpenseTracker/releases).
 
 ## Architecture & Technology Stack
 - UI Framework: Modern Jetpack Compose with Material 3.
@@ -21,6 +21,7 @@ The v1.7.0 build uses Android version code `10`. Builds from `dev` use `1.7.0-de
 - The dashboard shows total spending, the transaction count, the top spending category, and progress toward the overall budget when one is set.
 - Open **Budgets** to set an overall monthly limit or limits by category. Use **Alert thresholds** to customize near-limit and limit notifications. The defaults are 80% and 100%, and each budget can alert at each stage once per calendar month when notifications are enabled. [Issue #3](https://github.com/rsp777/ExpenseTracker/issues/3) · [Issue #25](https://github.com/rsp777/ExpenseTracker/issues/25)
 - Open **Analytics** to compare monthly spending, see category totals, and explore the daily trend across five date ranges. [Issue #2](https://github.com/rsp777/ExpenseTracker/issues/2)
+- Open **Analytics → Forecast** for offline spending estimates by month and category. Choose a 1-, 3-, 6-, or 12-month horizon, compare forecasting methods, and review monthly history and historical accuracy. [Forecast dashboard](https://github.com/rsp777/ExpenseTracker/issues/37)
 - Use **Export and backup** to save or share a transaction CSV, or create an encrypted backup. See [Backup and transfer](#backup-and-transfer) for restore options. Version 1 backups support merge. [Issue #28](https://github.com/rsp777/ExpenseTracker/issues/28)
 - Open **Settings** to change the currency or appearance and manage **App lock**. App lock uses Android biometric or screen-lock authentication and supports a configurable relock timeout. [Issue #5](https://github.com/rsp777/ExpenseTracker/issues/5) · [Issue #62](https://github.com/rsp777/ExpenseTracker/issues/62)
 - Open **Recurring** to schedule daily, weekly, monthly, or yearly expenses. Set an optional inclusive end date and preview the next five eligible entries. Missed occurrences retain their due dates, and a restarted check skips any occurrence already posted. [Recurring expenses](https://github.com/rsp777/ExpenseTracker/issues/4) · [End dates and previews](https://github.com/rsp777/ExpenseTracker/issues/26) · [Restart recovery](https://github.com/rsp777/ExpenseTracker/issues/27)
@@ -77,7 +78,7 @@ Download `ExpenseTracker-vX.Y.Z.apk` from the **Assets** section of its GitHub r
 GitHub Actions also publishes the same APK to GitHub Packages. Use ORAS to retrieve a tagged version. Private packages require GitHub Container Registry credentials. [GitHub Packages documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 
 ```bash
-oras pull ghcr.io/rsp777/expensetracker-apk:v1.6.0
+oras pull ghcr.io/rsp777/expensetracker-apk:v1.8.0
 ```
 
 On the release revision, run the unit tests and build the release APK and Android App Bundle.
@@ -92,6 +93,7 @@ Gradle writes the APK under `app/build/outputs/apk/release/` and the bundle unde
 
 | Version | Highlights | Android build |
 | --- | --- | --- |
+| `1.8.0` | Offline spending forecasts, historical accuracy comparisons, and an accessible forecast dashboard. Includes fixes for recurring costs, partial-month coverage, and zero-spend history. | Version code 11, target SDK 37 |
 | `1.7.0` | Release readiness. Added lint and API 26/35 device checks, a signed upgrade check before publishing, and a documented upgrade checklist. See the [release regression suite](REGRESSION_SUITE.md). | Version code 10, target SDK 37 |
 | `1.6.0` | Large-ledger and chart improvements, storage-full recovery, and clearer ledger edit and delete controls. See the [performance report](PERFORMANCE_32.md) and [accessibility and privacy audit](ACCESSIBILITY_PRIVACY_AUDIT.md). | Version code 9, target SDK 37 |
 | `1.5.0` | App Lock recovery for missing enrollment and lockouts, clearer privacy guidance, screenshots after unlock on Android 13+, and hidden Recents previews while App Lock is on. [App Lock privacy](https://github.com/rsp777/ExpenseTracker/issues/30) | Version code 8, target SDK 37 |
