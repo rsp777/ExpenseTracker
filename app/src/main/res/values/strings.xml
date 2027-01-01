@@ -175,8 +175,8 @@
     <string name="forecast_total">Estimated spending %1$s</string>
     <string name="forecast_value_row">%1$s · %2$s</string>
     <string name="forecast_categories">By category</string>
-    <string name="forecast_backtest">One-month backtest over %1$d months. Average error %2$s. Last-month baseline error %3$s.</string>
-    <string name="forecast_no_backtest">At least four complete months are needed to compare historical accuracy.</string>
+    <string name="forecast_backtest">Historical spending check over %1$d forecast months, excluding the month before each forecast. Future schedules are omitted. Average error %2$s. Last-month baseline error %3$s.</string>
+    <string name="forecast_no_backtest">At least five complete months are needed to compare historical accuracy.</string>
     <string name="forecast_show_history">Show monthly history</string>
     <string name="forecast_hide_history">Hide monthly history</string>
     <string name="forecast_unrecorded">No records yet</string>

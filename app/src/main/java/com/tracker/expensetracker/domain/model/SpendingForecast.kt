@@ -134,4 +134,4 @@ internal fun buildSpendingForecast(
 private val precision = MathContext.DECIMAL128
 private fun ExpenseCategory.forecastId(): String = id.uppercase(Locale.ROOT)
 private fun Int.decimal(): BigDecimal = BigDecimal.valueOf(toLong())
-private fun BigDecimal.money(): BigDecimal = setScale(2, RoundingMode.HALF_EVEN)
+internal fun BigDecimal.money(): BigDecimal = setScale(2, RoundingMode.HALF_EVEN)

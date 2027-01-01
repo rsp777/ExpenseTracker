@@ -15,21 +15,27 @@ internal data class ForecastBacktest(
 )
 
 internal fun SpendingForecast.backtest(method: ForecastMethod): ForecastBacktest? {
-    val actuals = (0 until 12).mapNotNull { index ->
-        val available = categories.mapNotNull { it.history[index] }
-        if (available.isEmpty()) null else available.fold(BigDecimal.ZERO, BigDecimal::add)
-    }
+    val histories = categories.map { it.history.filterNotNull() }
+    val observedMonths = histories.firstOrNull()?.size ?: return null
     val minimumTrainingMonths = 3
-    if (actuals.size <= minimumTrainingMonths) return null
+    val leadMonths = 2
+    val targets = (minimumTrainingMonths + leadMonths - 1) until observedMonths
+    if (targets.isEmpty()) return null
 
-    val origins = minimumTrainingMonths until actuals.size
-    val actualTotal = origins.fold(BigDecimal.ZERO) { sum, index -> sum + actuals[index] }
-    val count = BigDecimal.valueOf(origins.count().toLong())
+    val actuals = targets.map { index ->
+        histories.fold(BigDecimal.ZERO) { sum, category -> sum + category[index] }
+    }
+    val actualTotal = actuals.fold(BigDecimal.ZERO, BigDecimal::add)
+    val count = BigDecimal.valueOf(targets.count().toLong())
 
     fun score(baseline: ForecastMethod): ForecastError {
-        val error = origins.fold(BigDecimal.ZERO) { sum, index ->
-            val prediction = baseline.estimate(actuals.subList(0, index), monthsAhead = 1)
-            sum + (actuals[index] - prediction).abs()
+        val error = targets.withIndex().fold(BigDecimal.ZERO) { sum, (offset, target) ->
+            // Leave the month immediately before the target out, as the live forecast does.
+            val trainingEnd = target - leadMonths + 1
+            val prediction = histories.fold(BigDecimal.ZERO) { total, category ->
+                total + baseline.estimate(category.take(trainingEnd), monthsAhead = leadMonths).money()
+            }
+            sum + (actuals[offset] - prediction).abs()
         }
         return ForecastError(
             meanAbsoluteError = error.divide(count, 2, RoundingMode.HALF_EVEN),
@@ -38,5 +44,5 @@ internal fun SpendingForecast.backtest(method: ForecastMethod): ForecastBacktest
         )
     }
 
-    return ForecastBacktest(origins.count(), score(method), score(ForecastMethod.LAST_MONTH))
+    return ForecastBacktest(targets.count(), score(method), score(ForecastMethod.LAST_MONTH))
 }
