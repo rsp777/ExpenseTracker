@@ -41,6 +41,15 @@ interface RecurringExpenseDao {
     @Query("SELECT * FROM recurring_occurrences ORDER BY scheduleId, occurrenceDate")
     suspend fun getOccurrences(): List<RecurringOccurrenceEntity>
 
+    @Query("""
+        SELECT scheduleId, occurrenceDate FROM recurring_occurrences
+        WHERE occurrenceDate >= :start AND occurrenceDate < :endExclusive
+        UNION
+        SELECT id AS scheduleId, lastPostedDate AS occurrenceDate FROM recurring_expenses
+        WHERE lastPostedDate >= :start AND lastPostedDate < :endExclusive
+    """)
+    fun observeHistoricalPostings(start: LocalDate, endExclusive: LocalDate): Flow<List<RecurringOccurrenceEntity>>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertOccurrences(occurrences: List<RecurringOccurrenceEntity>)
 

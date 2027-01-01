@@ -55,6 +55,7 @@ internal fun ExpenseScreen(
     viewModel: ExpenseViewModel,
     budgetViewModel: BudgetViewModel,
     analyticsViewModel: AnalyticsViewModel,
+    forecastViewModel: ForecastViewModel,
     dataBackupViewModel: DataBackupViewModel,
     recurringViewModel: RecurringExpensesViewModel,
     modifier: Modifier = Modifier,
@@ -63,6 +64,8 @@ internal fun ExpenseScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val budgetState by budgetViewModel.state.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.HOME) }
+    var forecastOpen by rememberSaveable { mutableStateOf(false) }
+    val showingForecast = selectedTab == ExpenseTab.ANALYTICS && forecastOpen
     val dashboardScroll = rememberLazyListState()
     val analyticsCharts = rememberSaveableStateHolder()
     BackHandler(enabled = selectedTab != ExpenseTab.HOME) { selectedTab = ExpenseTab.HOME }
@@ -82,6 +85,7 @@ internal fun ExpenseScreen(
         selectedTab = selectedTab,
         onNavigate = { tab ->
             focusManager.clearFocus()
+            if (tab != selectedTab) forecastOpen = false
             selectedTab = tab
         },
         modifier = modifier,
@@ -98,6 +102,11 @@ internal fun ExpenseScreen(
                         )
                     },
                     actions = {
+                        if (selectedTab == ExpenseTab.ANALYTICS && !showingForecast) {
+                            TextButton(onClick = { forecastOpen = true }) {
+                                Text(stringResource(R.string.forecast_action))
+                            }
+                        }
                         IconButton(onClick = viewModel::onOpenCategoryManager) {
                             Icon(
                                 imageVector = Icons.Default.Category,
@@ -148,6 +157,15 @@ internal fun ExpenseScreen(
                     onRemove = budgetViewModel::removeLimit,
                     onSaveAlertThresholds = budgetViewModel::saveAlertThresholds,
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
+            } else if (showingForecast) {
+                BackHandler { forecastOpen = false }
+                val forecast by forecastViewModel.state.collectAsStateWithLifecycle()
+                ForecastScreen(
+                    state = forecast,
+                    currency = uiState.currency,
+                    onMethodSelected = forecastViewModel::selectMethod,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
                 )
             } else if (selectedTab == ExpenseTab.ANALYTICS) {
                 val analytics by analyticsViewModel.state.collectAsStateWithLifecycle()

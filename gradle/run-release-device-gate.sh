@@ -50,6 +50,7 @@ tests=(
   data.backup.DataBackupDeviceTest
   data.repository.RecurringExpenseDeviceTest
   ui.AnalyticsAccessibilityDeviceTest
+  ui.ForecastHistoryDeviceTest
   ui.AppEntryPointRegressionDeviceTest
 )
 

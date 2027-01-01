@@ -33,6 +33,7 @@ import com.tracker.expensetracker.ui.BudgetViewModel
 import com.tracker.expensetracker.ui.DataBackupViewModel
 import com.tracker.expensetracker.ui.ExpenseScreen
 import com.tracker.expensetracker.ui.ExpenseViewModel
+import com.tracker.expensetracker.ui.ForecastViewModel
 import com.tracker.expensetracker.ui.RecurringExpensesViewModel
 import com.tracker.expensetracker.ui.theme.ExpenseTrackerTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,6 +44,7 @@ class MainActivity : FragmentActivity() {
     private val viewModel: ExpenseViewModel by viewModels { ExpenseViewModel.Factory }
     private val budgetViewModel: BudgetViewModel by viewModels { BudgetViewModel.Factory }
     private val analyticsViewModel: AnalyticsViewModel by viewModels { AnalyticsViewModel.Factory }
+    private val forecastViewModel: ForecastViewModel by viewModels { ForecastViewModel.Factory }
     private val dataBackupViewModel: DataBackupViewModel by viewModels { DataBackupViewModel.Factory }
     private val appLockViewModel: AppLockViewModel by viewModels()
     private var hasInteractiveWindow = false
@@ -83,6 +85,7 @@ class MainActivity : FragmentActivity() {
                         viewModel = viewModel,
                         budgetViewModel = budgetViewModel,
                         analyticsViewModel = analyticsViewModel,
+                        forecastViewModel = forecastViewModel,
                         dataBackupViewModel = dataBackupViewModel,
                         recurringViewModel = recurringViewModel,
                         appLockSettings = {
@@ -213,6 +216,7 @@ class MainActivity : FragmentActivity() {
         viewModel.refreshDate()
         budgetViewModel.refreshMonth()
         analyticsViewModel.refreshDate()
+        forecastViewModel.refreshDate()
         recurringViewModel.refreshDate()
         BudgetAlertWorker.schedule(applicationContext)
     }

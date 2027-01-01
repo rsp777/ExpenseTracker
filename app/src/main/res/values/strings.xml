@@ -166,4 +166,28 @@
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>
     </plurals>
+    <string name="forecast_action">Forecast</string>
+    <string name="forecast_title">Spending forecast</string>
+    <string name="forecast_scope">Estimates start next month and use recorded complete months. The current month is excluded.</string>
+    <string name="forecast_empty">Add expenses in a complete month or plan recurring expenses to see a forecast.</string>
+    <string name="forecast_sparse">Fewer than three months of history. Estimates may change substantially as you add records.</string>
+    <string name="forecast_schedule_floor">New recurring costs are added to the estimate. Continuing recurring costs set a minimum because past payments may already be in the history.</string>
+    <string name="forecast_total">Estimated spending %1$s</string>
+    <string name="forecast_value_row">%1$s · %2$s</string>
+    <string name="forecast_categories">By category</string>
+    <string name="forecast_backtest">Historical spending check over %1$d forecast months, excluding the month before each forecast. Future schedules are omitted. Average error %2$s. Last-month baseline error %3$s.</string>
+    <string name="forecast_no_backtest">At least five complete months are needed to compare historical accuracy.</string>
+    <string name="forecast_show_history">Show monthly history</string>
+    <string name="forecast_hide_history">Hide monthly history</string>
+    <string name="forecast_unrecorded">No records yet</string>
+    <string name="forecast_partial_history">Partial starting month, excluded</string>
+    <string name="forecast_last_month">Last month</string>
+    <string name="forecast_moving_average">Moving average</string>
+    <string name="forecast_weighted_average">Weighted average</string>
+    <string name="forecast_smoothing">Exponential smoothing</string>
+    <string name="forecast_trend">Linear trend</string>
+    <plurals name="forecast_months">
+        <item quantity="one">%d month</item>
+        <item quantity="other">%d months</item>
+    </plurals>
 </resources>
