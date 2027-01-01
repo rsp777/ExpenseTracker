@@ -70,7 +70,7 @@ internal fun buildSpendingForecast(
     schedules: List<RecurringExpense>,
     today: LocalDate,
     method: ForecastMethod,
-    historicalPostings: Map<Long, LocalDate> = emptyMap(),
+    historicalPostings: Map<Long, Set<LocalDate>> = emptyMap(),
 ): SpendingForecast {
     val current = YearMonth.from(today)
     val firstHistory = current.minusMonths(12)
@@ -103,6 +103,7 @@ internal fun buildSpendingForecast(
         val history = historicalMonths.map { month ->
             if (firstCompleteMonth == null || month < firstCompleteMonth) null else totals[month] ?: BigDecimal.ZERO
         }
+        val recordsByDate = records.groupBy(Expense::date)
         val upcoming = MutableList(forecastLength) { BigDecimal.ZERO }
         val newSchedules = MutableList(forecastLength) { BigDecimal.ZERO }
         for (entry in recordedFuture) {
@@ -111,10 +112,12 @@ internal fun buildSpendingForecast(
         }
         for (schedule in planned) {
             val details = schedule.details
-            val representedInHistory = historicalPostings[schedule.id]?.let { posted ->
-                firstCompleteMonth != null &&
-                    posted >= maxOf(firstHistory, firstCompleteMonth).atDay(1) && posted < current.atDay(1)
-            } == true
+            // Posting markers survive transaction deletion and schedule edits. Require a ledger match.
+            val representedInHistory = historicalPostings[schedule.id].orEmpty().any { date ->
+                recordsByDate[date].orEmpty().any { expense ->
+                    expense.title == details.title && expense.amount == details.amount && expense.notes == details.notes
+                }
+            }
             val monthlyCosts = if (representedInHistory) upcoming else newSchedules
             val first = details.cadence.firstOnOrAfter(details.startDate, maxOf(forecastStart, schedule.nextDate))
             generateSequence(first) { details.cadence.firstOnOrAfter(details.startDate, it.plusDays(1)) }

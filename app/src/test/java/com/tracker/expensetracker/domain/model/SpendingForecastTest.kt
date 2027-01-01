@@ -49,9 +49,12 @@ class SpendingForecastTest {
             start, paused = false,
         )
         val forecast = buildSpendingForecast(
-            listOf(expense(6, 1, 30.0).copy(category = food.copy(id = "food", displayName = "Meals"))),
+            listOf(
+                expense(6, 1, 20.0).copy(title = "Monthly", category = food.copy(id = "food", displayName = "Meals")),
+                expense(6, 1, 10.0),
+            ),
             listOf(schedule, schedule.copy(id = 2, paused = true)),
-            today, ForecastMethod.LAST_MONTH, historicalPostings = mapOf(1L to LocalDate.of(2027, 6, 1)),
+            today, ForecastMethod.LAST_MONTH, historicalPostings = mapOf(1L to setOf(LocalDate.of(2027, 6, 1))),
         )
         val category = forecast.categories.single()
         assertEquals(listOf(decimal("20.00"), decimal("20.00"), decimal("0.00")), category.scheduled.take(3))
@@ -67,12 +70,31 @@ class SpendingForecastTest {
         )
         val new = continuing.copy(id = 2, details = continuing.details.copy(title = "New", amount = 30.0, startDate = start))
         val forecast = buildSpendingForecast(
-            listOf(expense(4, 1, 100.0), expense(5, 1, 100.0), expense(6, 1, 100.0)),
+            listOf(expense(4, 1, 100.0), expense(5, 1, 100.0), expense(6, 1, 80.0), expense(6, 1, 20.0).copy(title = "Existing")),
             listOf(continuing, new), today, ForecastMethod.MOVING_AVERAGE,
-            historicalPostings = mapOf(1L to LocalDate.of(2027, 6, 1)),
+            historicalPostings = mapOf(1L to setOf(LocalDate.of(2027, 6, 1))),
         )
         assertEquals(decimal("130.00"), forecast.total(1))
         assertEquals(decimal("50.00"), forecast.categories.single().scheduled.first())
+    }
+
+    @Test
+    fun deletedOrRecategorizedPostingsDoNotSuppressCostsInTheCurrentCategory() {
+        val posted = LocalDate.of(2027, 6, 1)
+        val schedule = RecurringExpense(
+            1, RecurringExpenseDetails("Subscription", 30.0, food, posted, "", RecurrenceCadence.MONTHLY),
+            LocalDate.of(2027, 8, 1), paused = false,
+        )
+        val baseline = expense(6, 1, 100.0)
+        val oldPosting = expense(6, 1, 30.0).copy(title = "Subscription", category = ExpenseCategory.BILLS)
+        for (records in listOf(listOf(baseline), listOf(baseline, oldPosting))) {
+            val forecast = buildSpendingForecast(
+                records, listOf(schedule), today, ForecastMethod.LAST_MONTH,
+                historicalPostings = mapOf(schedule.id to setOf(posted)),
+            )
+            val category = forecast.categories.single { it.category == food }
+            assertEquals(decimal("130.00"), category.estimates.first())
+        }
     }
 
     @Test

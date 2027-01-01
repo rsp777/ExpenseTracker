@@ -7,7 +7,7 @@ import java.time.LocalDate
 
 interface RecurringExpenseRepository {
     fun observeSchedules(): Flow<List<RecurringExpense>>
-    fun observeLatestHistoricalPostings(start: LocalDate, endExclusive: LocalDate): Flow<Map<Long, LocalDate>>
+    fun observeHistoricalPostings(start: LocalDate, endExclusive: LocalDate): Flow<Map<Long, Set<LocalDate>>>
     suspend fun save(id: Long?, details: RecurringExpenseDetails, today: LocalDate): Boolean
     suspend fun setPaused(id: Long, paused: Boolean, today: LocalDate): Boolean
     suspend fun cancel(id: Long): Boolean
